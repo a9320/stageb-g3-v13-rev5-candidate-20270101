@@ -1,0 +1,84 @@
+# entitlement 能力边界 · 只读探针（2027-01-01 18:11:29，Docker 29.10.2）
+== entitlement capability probe (read-only) ==
+2027-01-01T18:11:29+08:00
+LAPTOP-7UVF08QB
+-- dockerd version --
+Docker version 29.10.2, build d47b472
+-- dockerd --help lines mentioning entitlement/insecure/allow/feature --
+      --allow-direct-routing                  Allow remote access to
+      --experimental                          Enable experimental features
+      --feature map                           Enable feature in the
+      --insecure-registry list                Enable insecure registry
+-- dockerd binary: strings mentioning entitlement (config keys / flags) --
+%vinvalid --security-opt 1: %qinvalid --security-opt 2: %q/proc/sys/kernel/threads-maxdaemon.initNetworkControllerlist bridge addresses failedcould not kill container: %wCould not get kernel versionerror reserving name: %q: %wfailed to join PID namespaceCan't find mount point of %scontainer is already runningstats: unexpected value typeinvalid number of cpu fieldscontainer is already stopped# Executing %d build triggerno port specified: %s<empty>unsupported command type: %vunsupported runtime type: %qcould not access graphdriverDOCKER_BUILDKIT_RUNC_COMMANDfailed restarting containerderror creating plugin pushererror unmounting plugin datafailed to parse reference %vplugin %s found but disablederror net dialing plugin: %vForce shutdown plugin FAILEDerror reading build args: %werror reading cache-from: %w/containers/{name:.*}/export/containers/{name:.*}/resize/containers/{name:.*}/attach/containers/{name:.*}/rename/containers/{name:.*}/updateX-Docker-Container-Path-Stat/distribution/{name:.*}/json/networks/{id:.*}/disconnectinvalid value for status: %sunexpected event message: %qerror reading volume filtersnot a valid logrus Level: %qfailed to inject devices: %wfailed to create watcher: %wUnable to find io controllerfailed to create symlink: %sfailed to notify file changefailed to get xattr %q on %sfailed to set xattr %q on %sfailed to exit idle mode: %wFailed to start resolver: %vfailed to start resolver: %winvalid retry policy (%+v): grpc: the SubConn is closinggrpcproxy: cannot marshal %Tgrpcproxy: no backend for %sabi.NewName: name too long: invalid path escape sequencebytes: negative Repeat countbinary.Decode: invalid type %q is not a defined functionnil pointer evaluating %s.%sinvalid slice index: %d > %dcom.docker.network.host_ipv4com.docker.network.host_ipv6IPv4 or IPv6 must be enabledfailed to close proxy socketchecking IPv4 forwarding: %winvalid MountPropagation: %qinvalid RestartCondition: %qunrecognized update order %spending-controller-unpublishcannot parse URI host %q: %vx509: invalid RSA public keyx509: invalid DSA public keyx509: invalid DSA parametersx509: negative serial numberx509: unknown elliptic curvecurrent time %s is before %sdnsmessage.Resource{Header: dnsmessage.MXResource{Pref: dnsmessage.PTRResource{PTR: crypto/rsa: decryption errorcrypto/aes: counter overflowpending ASN.1 child too longduplicate object member nameambiguous object member name; specify an explicit formatMon Jan _2 15:04:05 MST 2006: timezone hour out of rangemultipart: message too largemultipart: boundary is empty/usr/local/share/mime/globs2mime: invalid hex byte %#02xtext/plain; charset=utf-16betext/plain; charset=utf-16leapplication/x-rar-compressedinvalid byte in chunk lengthhttp2: client conn is closedinvalid header field name %qhttp2: header list too largeforgetting unknown stream idhttp2: Transport received %sinvalid proxy address %q: %v/grpc.health.v1.Health/Check/grpc.health.v1.Health/Watchmethod Check not implementedmethod Watch not implementedfailed to upload metrics: %wretry-able request failure: error detecting resource: %wunhandled tar header type %dCan't add file %s to tar: %sinvalid propagation mode: %ssubsequent attempt to close ^[a-zA-Z0-9][a-zA-Z0-9_.-]+$invalid port: value is emptydeleteServiceInfoFromClustererror during sandbox cleanupcreating netns directory: %wfailed to store endpoint: %wAllocating pools for networklibnet.resolver.alias-lookupupdate failed validation: %wschedule snapshotter cleanupunable to read target bucketinvalid resource type %s: %wfailed to read bucket %q: %winvalid digest for blob pathcould not read startedat: %wcould not read updatedat: %wfailed to open data file: %wunsupported digest algorithmDeleting key %q successfullygetting file size failed: %winode overflow: %d (pgid=%d)page %d: unreachable unfreedError deserializing manifestfailed to prune image %s: %vMax Concurrent Downloads: %dapply layer error for %q: %wfailed to resolve rootfs: %wsandbox ID must be specifiedno running process found: %wblob mounted from: %v to: %vAPI socket manager is closedorg.mobyproject.image.parentfailed to get image childrenfailed to retrieve image: %wfailed to list parent imagesfailed to check image labelsfilterImagesUsedByContainersno source directory metadatamedia-type: cannot determineDownloaded %s to tempfile %scancelling upload of blob %sError releasing layer %s: %vdecoding container state: %werror creating volume bucketvolume bucket does not existlwt bpf SetProg:invalid modefailed to encode RTA_VIA: %vcontainer status unavailablegoogle/protobuf/struct.protodocker.swarmkit.v1.LogBroker&ListServiceStatusesRequest{&ListSecretsRequest_Filters{&ListConfigsRequest_Filters{ListResourcesRequest_Filters&ListVolumesRequest_Filters{&UpdateVolumeStatusResponse{docker.swarmkit.v1.LogStream&ListenSubscriptionsRequest{docker.swarmkit.v1.Extension&ProcessRaftMessageResponse{docker.swarmkit.v1.GlobalJobdocker.swarmkit.v1.TaskStatedocker.swarmkit.v1.Resourcesdocker.swarmkit.v1.Placementdocker.swarmkit.v1.JobStatus&PlacementPreference_Spread{VolumeAccessMode_BlockVolumeVolumeAccessMode_MountVolumeVolumeCapability_BlockVolumeVolumeCapability_MountVolumeinvalid cpu range end %q: %wtimeout must not be negativeinvalid runs-removal mode %qreading run record %s/%s: %wrun iterations are immutablefailed to update content: %wpipe error before commit: %winvalid pair %v for "client"invalid type %T for "client"invalid type %v for "client"(?:0[1-9]|[1,2][0-9]|3[0,1])awslogs-credentials-endpointSkipping creating log streamDataAlreadyAcceptedExceptionfluentd-sub-second-precisioninvalid fluentd-address (%s)could not read a size headerfailed to send node join: %vunexpected namespace type %qsched_rr_get_interval_time64duplicate flag specified: %sunsupported sharing value %qfailed to create hash for %sdocker.engine.netextra.Extranetwork %s remove failed: %vshutdown failed on unhealthycontainer not ready for logstask: non-zero exit (%v): %vnetwork %s already allocatedFailed to release address %sIPAM drivers are unavailablefailed to parse llb proto opunknown device config key %qcontainerimage.config.digestmissing overlaybd path labelfailed to get dead record %sbuildkit.io/blob/annotation.failed to prepare mount poolgateway forwarder is closing|<--- ReadDirContainer %s@%dfailed to load deleted cacheskip merge due to dependencyinvalid request %v for buildsource.local.includepatternssource.local.excludepatternsBUILDKIT_NETWORK_BRIDGE_AUTOfailed to remove snapshot %vhttp source is not supportedfailed to parse value for %sBUILDKIT_SETUP_CGROUPV2_ROOTio.containerd.server.v1.grpcIgnoring unknown key in TOMLfailed to unmarshal TOML: %wminutes cannot be greater 59expected newline but got %#Ucannot store a table in a %sonly PAX supports PAXRecordsarchive/tar: FileInfo is nilfailed to check image %v: %wapplication/vnd.in-toto+jsonmux: unbalanced braces in %qattachment; filename="trace"Could not enable tracing: %suser: lookup username %s: %v%q, should start with letterexpected %s event but got %sincompatible %YAML directivetag handle must not be emptytag handle must end with '!'tag prefix must not be emptywhile parsing a flow mappinginvalid trailing UTF-8 octetfound unknown directive nameyaml: unmarshal errors:
+*libnetwork.hostsPathConfig
+*network.host
+*network.hostNS
+Subcommand 'plugins.mobydocker-proxy/usr/libexecpool-optionsplugin-path=socket-path=is-automatedfloat32Slicefloat64Slicemultipathtcp127.0.0.1:53pointtopointno such hostunknown portCIDR addressinvalid porttlssecpmlkemclose notifyremote errorc hs traffics hs trafficc ap traffics ap traffic PRIVATE KEYhttpmuxgo121Cookie.ValuemoreSpecific100-continuestatus code Multi-StatusNot ModifiedUnauthorizedI'm a teapotNot Extendedproxyconnectservice.namearchive-pathprefixOrNamecontainer.IDmetrics.sockdistribution[0-9a-f]{64}capabilitiesreplicas.oldreplicas.newexec_start: Experimentalname=selinuxrestartCountexecDuration0 2147483647runtime-runctotal_pgpginkernel_stackpgdeactivatecontrol.socknetwork.hostmaxUsedSpaceminFreeSpaceTRACEPARENT=-config.jsonregistryHostdocker.%s/%ssigningcakey/build/prunecgroupparentkeep-storageAttachStderrAttachStdout/images/json/images/load/swarm/leaveservice-namePreviousSpeclogrus_error/var/run/cdiblkio.weightHealth/CheckOUT_OF_RANGEsocket errorListenSocketcontent-type
+-- daemon.json --
+ls: cannot access '/etc/docker/daemon.json': No such file or directory
+-- docker.service drop-ins --
+total 12
+drwxr-xr-x  2 root root 4096 Jan  1 15:03 .
+drwxr-xr-x 13 root root 4096 Jan  1 15:06 ..
+-rw-r--r--  1 root root  150 Jan  1 15:03 10-g3-proxy.conf
+-- docker buildx build --help: --allow / --network / --builder / --allow-insecure-entitlement --
+      --allow stringArray             Allow extra privileged entitlement
+      --builder string                Override the configured builder instance
+      --network string                Set the networking mode for the
+-- docker buildx create --help: --allow / --driver / --driver-opt / --buildkitd-config / --buildkitd-flags --
+      --buildkitd-config string   BuildKit daemon config file
+      --buildkitd-flags string    BuildKit daemon flags
+      --driver string             Driver to use (available: "cloud",
+      --driver-opt stringArray    Options for the driver
+-- docker buildx ls --
+NAME/NODE     DRIVER/ENDPOINT   STATUS    BUILDKIT   PLATFORMS
+default*      docker                                 
+ \_ default    \_ default       running   v0.35.2    linux/amd64 (+3)
+-- docker buildx inspect (full) --
+Name:          default
+Driver:        docker
+Last Activity: 2027-01-01 07:24:51 +0000 UTC
+
+Nodes:
+Name:             default
+Endpoint:         default
+Status:           running
+BuildKit version: v0.35.2
+Platforms:        linux/amd64, linux/amd64/v2, linux/amd64/v3
+Labels:
+ org.mobyproject.buildkit.worker.containerd.namespace: moby
+ org.mobyproject.buildkit.worker.containerd.uuid:      1cfe61d8-08c9-402a-9fa7-af4b16d15a5d
+ org.mobyproject.buildkit.worker.executor:             containerd
+ org.mobyproject.buildkit.worker.hostname:             LAPTOP-7UVF08QB
+ org.mobyproject.buildkit.worker.moby.host-gateway-ip: 172.17.0.1
+ org.mobyproject.buildkit.worker.network:              host
+ org.mobyproject.buildkit.worker.selinux.enabled:      false
+ org.mobyproject.buildkit.worker.snapshotter:          overlayfs
+GC Policy rule#0:
+ All:            false
+ Filters:        type==source.local type==exec.cachemount type==source.git.checkout
+ Keep Duration:  48h0m0s
+ Max Used Space: 13GiB
+GC Policy rule#1:
+ All:            false
+ Keep Duration:  1440h0m0s
+ Reserved Space: 94.06GiB
+ Max Used Space: 750.6GiB
+ Min Free Space: 188.1GiB
+GC Policy rule#2:
+ All:            false
+ Reserved Space: 94.06GiB
+ Max Used Space: 750.6GiB
+ Min Free Space: 188.1GiB
+GC Policy rule#3:
+ All:            true
+ Reserved Space: 94.06GiB
+ Max Used Space: 750.6GiB
+ Min Free Space: 188.1GiB
+-- docker info: SecurityOptions / Experimental / driver --
+SecurityOptions=["name=seccomp,profile=builtin","name=cgroupns"] Experimental=
+template: :1:57: executing "" at <.Experimental>: can't evaluate field Experimental in type system.dockerInfo
+-- historical runtime facts (read-only; NOT accepted by GPT129/130 as pre-build proof) --
+attempt2: 0 entitlement-refusal lines; 1 'RUN apk add' lines
+attempt3: 0 entitlement-refusal lines; 1 'RUN apk add' lines
