@@ -1,0 +1,190 @@
+sandbox=/tmp/v13-unit-20270101T203116
+2027-01-01T20:31:16+08:00
+-- syntax --
+bash -n build_v13 OK
+bash -n precheck OK
+py_compile driver OK
+-- sha of scripts under test --
+9255b9f1dd768e04e8d22dd5f2d00e9e39a40abcf5b02a296ef9f156c8e60f15  /mnt/d/desk-top/NVIDIA DGX Spark黑客松/ic27-tmp/g3-r3-20270101/scripts/g3_driver_v13.py
+47c1d965c23e7d7558495467898124340acfbbfd284af40e638c338bf6c64257  /mnt/d/desk-top/NVIDIA DGX Spark黑客松/ic27-tmp/g3-r3-20270101/scripts/g3_build_v13.sh
+
+=== TEST 1 (rev3): ZombieObserver + stop_scope_confirmed (import module; main() NOT called) ===
+{
+ "A_missing_cgroup": {
+  "state": "SAMPLING_FAILED",
+  "samples": 0,
+  "unreadable": 6,
+  "midrun": 0,
+  "trailing": 6,
+  "sealed": true,
+  "seal_errors": [],
+  "pids_seen": 0,
+  "errors": 0,
+  "alive": false
+ },
+ "B_stable_cgroup": {
+  "state": "SAMPLED",
+  "samples": 10,
+  "unreadable": 0,
+  "midrun": 0,
+  "trailing": 0,
+  "sealed": true,
+  "seal_errors": [],
+  "pids_seen": 1,
+  "errors": 0,
+  "alive": false
+ },
+ "C_midrun_gap": {
+  "state": "SAMPLED_CGROUP_DEGRADED",
+  "samples": 10,
+  "unreadable": 5,
+  "midrun": 5,
+  "trailing": 0,
+  "sealed": true,
+  "seal_errors": [],
+  "pids_seen": 1,
+  "errors": 0,
+  "alive": false
+ },
+ "D_trailing_gap": {
+  "state": "SAMPLED",
+  "samples": 6,
+  "unreadable": 5,
+  "midrun": 0,
+  "trailing": 5,
+  "sealed": true,
+  "seal_errors": [],
+  "pids_seen": 1,
+  "errors": 0,
+  "alive": false
+ },
+ "E_state_table": "OK",
+ "F_summary_write_fail": {
+  "finish_return": false,
+  "sealed": false,
+  "seal_errors": [
+   "OBSERVER_SUMMARY_WRITE_FAILED:FileNotFoundError(2, 'No such file or directory')"
+  ],
+  "finish_attempted": true,
+  "alive": false
+ },
+ "G_thread_alive_after_join": {
+  "finish_return": false,
+  "sealed": false,
+  "seal_errors": [
+   "OBSERVER_THREAD_ALIVE_AFTER_JOIN"
+  ]
+ },
+ "F2_partial_write": {
+  "finish_return": false,
+  "sealed": false,
+  "seal_errors": [
+   "OBSERVER_SUMMARY_WRITE_FAILED:ValueError('simulated partial write')"
+  ],
+  "final_exists": false,
+  "final_has_sealed_true": false,
+  "tmp_left": []
+ },
+ "F3_fsync_fail": {
+  "finish_return": false,
+  "sealed": false,
+  "seal_errors": [
+   "OBSERVER_SUMMARY_WRITE_FAILED:OSError('simulated fsync failure')"
+  ],
+  "final_exists": false,
+  "final_has_sealed_true": false,
+  "tmp_left": []
+ },
+ "F4_close_fail": {
+  "finish_return": false,
+  "sealed": false,
+  "seal_errors": [
+   "OBSERVER_SUMMARY_WRITE_FAILED:OSError('simulated close failure')"
+  ],
+  "final_exists": false,
+  "final_has_sealed_true": false,
+  "tmp_left": []
+ },
+ "F5_replace_fail": {
+  "finish_return": false,
+  "sealed": false,
+  "seal_errors": [
+   "OBSERVER_SUMMARY_WRITE_FAILED:OSError('simulated replace failure')"
+  ],
+  "final_exists": false,
+  "final_has_sealed_true": false,
+  "tmp_left": []
+ },
+ "F6_dir_fsync_fail": {
+  "finish_return": false,
+  "sealed": false,
+  "seal_errors": [
+   "OBSERVER_SUMMARY_WRITE_FAILED:OSError('simulated directory fsync failure')"
+  ],
+  "final_exists": false,
+  "final_has_sealed_true": false,
+  "tmp_left": []
+ },
+ "H_stop_scope_confirmed_nonexistent": {
+  "unit": "g3-zz-nonexistent-unit-zcode-test.scope",
+  "attempted": true,
+  "stop_rc": 5,
+  "stop_stderr": "Failed to stop g3-zz-nonexistent-unit-zcode-test.scope: Unit g3-zz-nonexistent-unit-zcode-test.scope not loaded.",
+  "stop_exception": null,
+  "active_state_after": "Result=success\nLoadState=not-found\nActiveState=inactive\nSubState=dead",
+  "show_exception": null,
+  "cgroup_present_after": false,
+  "confirmed": true,
+  "stop_command_failed": true
+ },
+ "B_jsonl_events": {
+  "PID_STATE_CHANGE": 1,
+  "PID_FIRST_SEEN": 1
+ },
+ "B_first_seen_pid1": true,
+ "TEST1": "PASS"
+}
+TEST1_RC=0
+
+=== TEST 2: build_v13 proxy-summary snippet vs REAL BUILD proxy.log (read-only; output -> sandbox) ===
+snippet rc 0 proxy conn_end=['cdn.alpinelinux.org', 'download.docker.com'] deny=['registry-1.docker.io'] unexpected=[] 
+{
+ "log_path": "/mnt/d/desk-top/NVIDIA DGX Spark黑客松/ic27-tmp/g3-r3-20270101/01-network/allowlist-build/proxy.log",
+ "log_exists": true,
+ "lines_read": 17,
+ "parse_errors": 0,
+ "connection_end_targets": {
+  "cdn.alpinelinux.org": {
+   "events": {
+    "normal_eof": 3
+   },
+   "bytes_upstream_to_client": 15447147
+  },
+  "download.docker.com": {
+   "events": {
+    "normal_eof": 1
+   },
+   "bytes_upstream_to_client": 5035
+  }
+ },
+ "allowed_decisions": {
+  "cdn.alpinelinux.org": 3,
+  "download.docker.com": 1
+ },
+ "denied_targets": {
+  "registry-1.docker.io": 8
+ },
+ "denied_by_decision": {
+  "deny_not_allowlisted": {
+   "registry-1.docker.io": 8
+  }
+ },
+ "unexpected_targets": [],
+ "status": "PASS",
+ "note": "denied/other decisions (bad_request, deny_*, upstream_error) are recorded separately and are NOT counted as successful outbound connections; missing/empty/unparseable log -> INCOMPLETE, never PASS"
+}
+TEST2_RC=0
+=== TEST 3: same snippet with missing log -> must be INCOMPLETE, never PASS ===
+proxy conn_end=[] deny=[] unexpected=[]
+missing-log status = INCOMPLETE
+SANDBOX=/tmp/v13-unit-20270101T203116
