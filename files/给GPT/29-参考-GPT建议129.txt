@@ -1,0 +1,269 @@
+我先按包内要求读了 00-说明与提问.md。目前确认：这次交付明确保持 v1.2 FINAL 不变、v1.3 未冻结未授权、没有启动构建；77/77 是文件与文本层面的机械检查，不等同于脚本运行或真实构建验证。
+两个待确认点确实是实质问题，不应直接按“非 P0”略过：Windows 预算监控身份核验的可信边界，以及 network.host entitlement 能否在构建前得到充分证明。我会继续核对任务书、三脚本和检查项，再给最终裁定。
+G3 v1.3 S06 局部修订草案复核报告
+退回 · P0 未闭合
+结论：修订方向基本正确，但当前版本不能通过冻结审查。 不是要推翻 v1.3，也不需要重做 Gate 0、Gate A 或 S00–S05。问题集中在三个新脚本的 fail-closed 实现、前置核验的真实性，以及证据完整性。
+我建议只做一轮针对性修订，不增加新的 Gate，也不要求把机械检查数字凑到 280 项。
+本次核对了任务书、修订对照、机械检查报告、授权草案、三份新脚本、SHA 清单、版本绑定和 S1 调查条款。主要文件入口：
+v1.3 任务书草案
+g3_build_v13.sh
+g3_driver_v13.py
+g3_s06_precheck_v13.sh
+77 项机械检查报告
+一、必须修复的 P0
+P0-1：前置核验脚本存在确定的变量名错误，正常情况下永远无法返回 PASS
+文件：07-g3_s06_precheck_v13.sh
+第 182–185 行：
+VERD=$(python3 -c "import json;print(json.load(open('$OUT/precheck-v13.json'))['S06_PRECHECK'])")
+echo "S06_PRECHECK=$VERDICT" >> "$OUT/precheck-v13.txt" 2>/dev/null
+echo "S06_PRECHECK=$VERD" >> "$OUT/precheck-v13.txt"
+[ "$VERD" = "PASS" ]
+脚本第 4 行启用了：
+set -u
+但实际赋值的是 VERD，第 183 行却引用了未定义的 VERDICT。
+因此，即使所有核验都通过，执行到第 183 行时也会因引用未定义变量而退出。第 184、185 行无法正常执行。
+这意味着：
+S06_PRECHECK=PASS 无法正常作为最终出口；
+g3_build_v13.sh 会接收到非零返回码；
+构建会被阻断。
+这是明确的程序错误，不是理论风险。
+要求： 修正变量名，删除重复且错误的写入逻辑；随后增加一项专门检查，验证 PASS 和 BLOCKED_ENV 两条出口都能正确返回。
+P0-2：network.host entitlement 没有通过前置核验，却允许进入构建
+这是本包两个待确认点中更重要的一个。
+任务书 §5.2 第 342 行明确要求：
+无法确认 daemon 端 network.host entitlement 时不能仅凭 CLI 参数放行。
+但当前 precheck 第 135 行只是写入：
+NOTE: daemon-side network.host entitlement cannot be proven from CLI alone;
+it is confirmed only by the build itself ...
+随后仍然可能将核验 5 判定为 PASS。
+这与任务书自己的规则冲突。
+Docker 官方文档明确说明，--allow network.host 只是构建请求侧的授权，BuildKit daemon 也必须允许该 entitlement。worker.network: host 不能替代 daemon entitlement 的证明。
+Docker Docs+2
+我的裁定：不能接受“启动构建后再确认 entitlement”的处理方式。
+应当：
+在构建前，通过只读证据确认当前实际使用的 BuildKit daemon 配置或启动参数允许 network.host。
+将该证据写入 precheck 输出。
+只有确认通过，才允许 S06_PRECHECK=PASS。
+如果无法读取或无法证明，必须 BLOCKED_ENV，不能把构建当成探测手段。
+不需要修改 daemon 配置，也不需要创建新 builder。我们只需要核实当前实际使用的配置。
+P0-3：代理监听检查没有真正验证必须绑定在 127.0.0.1
+文件：07-g3_s06_precheck_v13.sh 第 96、101、104 行。
+当前代码：
+PLISTEN=$(ss -lntp 2>/dev/null | grep 18080 | grep -c "pid=$PROXY_PID")
+随后只判断：
+[ "$PLISTEN" = "1" ]
+但任务书要求的是：
+127.0.0.1:18080 必须属于 PID 1442。
+当前代码只证明：
+有一个包含 18080 的监听记录；
+该记录中出现了 PID 1442。
+它没有证明监听地址是 127.0.0.1。
+例如，如果监听在 0.0.0.0:18080，当前检查仍可能通过。这会把本应仅供本机访问的代理暴露到其他网络接口。
+要求： 必须解析并断言具体的本地绑定地址、端口和 PID；0.0.0.0、:: 或其他非指定地址一律失败。
+二、其他必须修订的 P1
+这些问题不一定都会让脚本直接失效，但会导致核验结果不可信，或者在失败后丢失必要证据。
+P1-1：Windows 预算监控身份文件只检查 ok=true，没有验证身份内容
+文件：07-g3_s06_precheck_v13.sh 第 53–65 行。
+当前实现：
+res["checks"]["windows_identity_pass"] = \
+    res["windows_identity_check"].get("ok") is True
+这不足以证明 Windows 侧身份核验与 Gate 0 记录一致。
+目前没有在 WSL 侧检查：
+文件中的 PID 是否为 23164；
+CreationDate 是否对应原 FILETIME；
+ExecutablePath 是否符合 Gate 0 记录；
+Name / ProcessName 是否一致；
+CommandLine 是否完整且指向正确的日志、state 路径；
+身份核验文件是否足够新鲜；
+是否确实对应当前这一次核验。
+对待 GPT 确认点 1 的回答：分层设计可以接受，但当前实现还不能接受。
+Windows 编排层负责读取 Windows 进程身份，WSL precheck 负责验证其输出，这个职责划分合理。
+但必须定义完整 JSON schema，并由 WSL 侧核验关键字段与 Gate 0 记录的一致性，不能只信任一个布尔值。
+P1-2：预算监控时间新鲜度检查不完整
+同一脚本第 43–52 行：
+age = (now - ts).total_seconds()
+res["checks"]["ts_fresh_le_10s"] = age <= 10.0
+res["state_mtime_age_s"] = round(time.time() - os.path.getmtime(p), 3)
+两个问题：
+age <= 10 没有检查下界。未来时间戳也可能通过。
+文件 mtime 只被记录，没有参与 PASS 判定。
+建议要求：
+0 <= state_age <= 10s；
+0 <= state_mtime_age <= 10s；
+时间戳无法解析、时区不明确、未来时间戳、文件过期均失败。
+P1-3：keepalive 核验没有验证 PID 474 的身份
+第 160–168 行只搜索：
+sleep 14400
+然后选第一个匹配进程计算剩余时间。
+但任务书 §3.9 要求重新核验历史 PID 474 的身份、剩余时间和作用。
+当前实现没有核验：
+PID 是否为预期进程；
+starttime 是否与历史记录相符；
+PPID、cmdline 是否符合预期；
+是否为真正维持 WSL 存活的 keepalive。
+任何一个恰好执行 sleep 14400 的进程，都可能被误当成 keepalive。
+要求： 按历史身份记录进行联合核验，不能仅凭命令行片段认定进程身份。
+P1-4：Docker daemon 资源检查只做数量判断，没有完成任务书要求的基线对账
+第 148–155 行：
+docker ps -aq
+docker images -aq --no-trunc
+docker network ls -q
+docker volume ls -q
+当前主要依赖：
+容器数量是否为 0；
+镜像数量是否为 1；
+网络数量是否为 3；
+卷数量是否为 0。
+但任务书 §5.2 要求核验资源归属、基线镜像、网络和 build cache 的变化是否可解释。
+数量相同不等于资源相同。例如，原有三个网络被替换成三个不同网络，数量检查仍然可能通过。
+另外，第 151 行使用：
+docker image inspect --format '{{.Id}}' ...@sha256:...
+再用输出匹配 manifest digest。.Id 与 RepoDigests 不是同一个字段，建议改为对 RepoDigests 中的精确仓库 digest 进行核验，避免错误判定。
+要求：
+对比网络 ID 和名称，不只比数量；
+核验镜像身份和 RepoDigests；
+明确记录 build cache 基线与变化；
+无法证明归属时 BLOCKED_ENV。
+P1-5：ZombieObserver 的多个提前返回路径没有封存 observer
+文件：06-g3_driver_v13.py
+Observer 启动后，以下路径可能提前返回：
+WD_LT_5_BLOCKED_ENV；
+WATCHDOG_HB_NOT_READY；
+S1_HB_NOT_READY；
+S2_HB_NOT_READY；
+后续异常捕获路径。
+这些路径没有统一调用：
+zombie_obs.finish()
+因此可能出现：
+JSONL 没有完整收尾；
+summary 文件缺失；
+observer 线程随着主进程退出而终止；
+本次 S06 失败，却没有完整的 observer 结束证据。
+此外，cgroup.procs 无法读取时，当前代码只是继续 sleep，没有增加错误计数；最终可能出现 samples=0、errors=0，看起来像 observer 正常运行。
+要求：
+用统一的 try/finally 保证 observer 收尾。
+cgroup 无法读取必须记录错误或明确的 INCONCLUSIVE。
+启动后、barrier 释放前，至少确认 observer 已成功采样。
+summary 必须明确区分正常采样、采样失败和未完成采样。
+S1 原逻辑保持不变，这一点我支持。
+P1-6：构建失败时没有生成监听前后差异文件
+文件：05-g3_build_v13.sh
+成功路径会生成：
+ss-before.txt
+ss-after.txt
+ss-diff.txt
+但构建失败时：
+post_reconcile "BUILD_FAILED rc=$BRC"
+exit 1
+post_reconcile 虽然采集了 ss -lntup，但没有生成 ss-after.txt 和 ss-diff.txt。
+任务书 §5.2 第 339 行明确要求，无论成功还是失败，都要完成监听对比、代理日志摘要和资源状态采集。
+要求： 将监听后快照和 diff 移入统一的收尾函数，确保成功、失败两条路径都执行。
+P1-7：代理日志缺失时，摘要脚本仍可能判定 PASS
+post_reconcile() 中的 Python 解析器：
+except FileNotFoundError:
+    pass
+随后：
+"status": "PASS" if not unexpected else "FAIL"
+如果 proxy.log 根本不存在，conn_end 就是空字典，unexpected 也是空列表，最终仍然得到 PASS。
+这是不合理的。
+另外，当前 unexpected 只检查连接结束事件，没有将 allowed_decisions 中的目标也纳入 allowlist 检查。建议两类记录都纳入核验。
+要求：
+日志缺失、不可读、解析失败 → INCOMPLETE 或失败；
+不能把空日志当成无异常；
+allowed_decisions 与连接结束目标均必须检查 allowlist；
+代理摘要失败不能被构建成功状态覆盖。
+P1-8：构建成功后，build-result.txt 中的镜像信息被覆盖
+成功分支先写入：
+echo "built_image_id=..." >> "$OUT/build-result.txt"
+随后又执行：
+echo "BUILD_OK" > "$OUT/build-result.txt"
+前面的镜像 ID、架构、OS、大小信息被覆盖。
+要求： 改为追加写入，或先写完整结果再统一封存。
+三、三份脚本的逐项裁定
+| 文件 | 裁定 | 核心意见 |
+| g3_s06_precheck_v13.sh | 退回修改 | P0-1、P0-2、P0-3 必须修复；预算、资源、keepalive 核验还需补严 |
+| g3_driver_v13.py | 修改后复核 | S06 独立 scope、OS=10800、S1/S2 保留方向正确；observer 收尾和健康状态处理不完整 |
+| g3_build_v13.sh | 修改后复核 | 不再调用 S07 fallback、构建超时和失败后资源采集方向正确；失败路径监听对账、日志缺失判定和结果覆盖问题需要修复 |
+我认可的设计部分
+以下改动不需要重新讨论：
+新建三份版本化脚本，不覆盖原脚本；
+S06 scope 名改为 g3-06-build-v13；
+OS 10800s；
+构建 timeout 10740s；
+TERM 后最多等待 45 秒再 KILL；
+删除 docker buildx inspect | head -80；
+不再通过 S06 fallback 调用 S07；
+S1 的代码、阈值、轮询和参数不变；
+Observer 只读，不发信号、不干预停止流程；
+构建失败也保留资源对账证据。
+这些都是正确的修订方向。
+四、机械检查：77/77 是否需要补颗粒度？
+需要，但不需要为了数字而机械拆分。
+当前 77 项有价值，尤其是原脚本 SHA、历史证据、授权范围和版本状态检查。但报告存在两个问题。
+第一，检查项编号并不唯一。例如：
+V13-007 出现两次；
+V13-008 出现两次；
+V13-011、V13-012 等也重复出现。
+这会让后续审计难以准确引用具体检查项。
+第二，现有检查偏重文本字段、SHA 和跨文件一致性，对脚本控制流和错误路径的验证不足。
+建议补充以下针对性检查：
+| 新增检查主题 | 应验证的内容 |
+| Shell 变量与出口 | set -u 下所有变量均已定义；PASS/BLOCKED_ENV 两条出口可达 |
+| Buildx entitlement | 未证明 daemon entitlement 时，precheck 不得 PASS |
+| 代理监听 | 精确验证 127.0.0.1:18080、PID、端口和绑定地址 |
+| 预算时间 | 未来时间戳、过期 state、过期 mtime 均失败 |
+| Windows 身份文件 | schema、PID、CreationDate、路径、命令行、时间戳联合核验 |
+| keepalive | PID、starttime、PPID、cmdline 与历史身份联合核验 |
+| daemon 资源 | 对比实际资源身份和基线，不仅比较数量 |
+| Observer 生命周期 | 所有提前返回和异常路径都能封存 |
+| Observer 失效 | 0 samples、cgroup 不可读、线程异常不能冒充正常 |
+| 构建失败收尾 | 失败路径也生成监听 diff、资源对账和代理摘要 |
+| 代理日志异常 | 缺失或不可解析时不能返回 PASS |
+| 构建结果 | 镜像 ID 等关键数据不会被后续写入覆盖 |
+另外，建议增加安全的静态验证：
+bash -n g3_build_v13.sh
+bash -n g3_s06_precheck_v13.sh
+python3 -m py_compile g3_driver_v13.py
+这些只是语法检查，不会启动 Docker 构建，也不需要触碰当前运行环境。
+我不要求机械检查达到 280 项。 补到大约 90–110 项即可，重点是每项都有唯一编号、明确对象和可复核的判定条件。
+五、两个待 GPT 确认点的最终回答
+1. Windows 身份核验由 Windows 编排层完成，WSL 读取 JSON：可以接受，但当前实现不通过。
+需要补全 JSON schema、核验文件新鲜度，并在 WSL 侧对关键身份字段与 Gate 0 记录进行比较。不能只读取 ok=true。
+2. network.host entitlement 留到构建时确认：不接受。
+这是任务书 §5.2 与脚本实现之间的直接冲突。必须在构建前通过只读证据确认 daemon 端允许该 entitlement；不能把“构建时才知道”当作前置核验 PASS。
+六、SHA、版本状态与授权边界
+目前文本中的版本关系基本一致：
+v1.2 FINAL 被声明为只读；
+v1.3 明确标记草案、未冻结；
+新脚本各自具有独立 SHA；
+SHA 清单与版本绑定文件中的三个脚本值相互对应；
+授权文本明确限定一次 S06 重试；
+S07–S13 仍需另行授权；
+attempts 1–3 仍作为历史失败记录保留。
+但需要说明审计边界：我核对了 GitHub 中的文件内容及 SHA 引用关系，没有独立下载并重新计算 RAR 的 SHA-256，也没有对所有文件逐个重新计算原始 SHA-256。因此这里的 SHA 结论是引用关系核对通过，不等于独立哈希复算通过。
+七、最终处置
+本轮审查结果
+| 项目 | 结果 |
+| v1.3 修订方向 | 基本接受 |
+| 任务书文本 | P0 修改后复核 |
+| precheck 脚本 | 退回 |
+| driver 脚本 | 修改后复核 |
+| build 脚本 | 修改后复核 |
+| 机械检查 | 补充语义和控制流检查 |
+| SHA 引用关系 | 文本交叉核对通过 |
+| RAR SHA 独立复算 | 未完成 |
+| 构建执行 | 未执行 |
+| v1.3 冻结 | 不通过 |
+| S06 v1.3 授权 | 未授权 |
+| S07–S13 | 未开始 |
+给 ZCode 的执行要求
+这次只需要针对本报告中的 P0、P1 做一次局部修订：
+保持 v1.2 FINAL 和所有历史证据不变。
+保持三份新脚本的独立命名，不覆盖旧脚本。
+修复三个 P0。
+完成预算身份、keepalive、daemon 资源、Observer 和失败收尾的 P1 修订。
+补充唯一编号的机械检查。
+重算所有受影响文件 SHA，并更新版本绑定、授权草案和 manifest。
+重新提交完整草案包。
+当前不要冻结，不要授权，不要运行 S06，也不要启动任何构建。
+这次不是方向错了，而是静态审查已经发现了几个真正会影响执行的缺陷。尤其是 precheck 的变量错误、entitlement 前置证明缺失，以及代理监听地址核验不足，都应该在真正执行前解决。修好这些，再进入最后一轮针对性复核就可以了。
