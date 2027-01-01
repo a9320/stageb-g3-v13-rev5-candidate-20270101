@@ -1,0 +1,122 @@
+这次 rev4 确实比 rev3 更接近终点了。R4-01 的数组重建和语义校验已经落实；R4-03 的一次性授权边界也已经同步到任务书、授权草案和 binding。
+不过，我仍然不能签发 FINAL ACCEPTED。我发现一个跨章节的授权冲突，以及一个原子封存的验证缺口。它们都不需要重写任务书，只需再做一次小修。
+一、rev4 冻结审查
+NEEDS SMALL REVISION
+| 项目 | 审查结论 |
+| R4-01 gpt_rulings | PASS |
+| R4-02 原子封存 | 部分通过 |
+| R4-03 六-A 一次性授权 | PASS |
+| R4-04 SHA 链与授权草案 | PASS（文件内容层面） |
+| 121/121 机械检查 | 报告结果接受，未独立重跑 |
+| 最终冻结 | 暂不签发 |
+P0-1：§2.2 与 §3.9 的隔离恢复规则仍然冲突
+这是本轮新发现的问题。
+任务书 §2.2 仍然保留了这样的通用要求：
+每次发行版启动后：核脚本 SHA-256 → bash /root/g2/g1c_apply_isolation.sh → 复验。
+但 §3.9 已经明确：
+六-A 授权一次性，已消耗；
+隔离状态变化时保持 BLOCKED_ENV；
+再次执行隔离恢复必须取得新的单独授权。
+这两处规则存在实际冲突。
+如果 bench-pilot-disposable 再次停止并启动，按 §2.2 就会自动执行隔离脚本；按 §3.9 却必须停下来申请新授权。
+必须以 §3.9 的授权边界为准。
+建议将 §2.2 改为：
+每次发行版启动后，首先只读核验隔离脚本 SHA 和六项隔离状态。
+如果六项全部符合，继续后续流程。
+如果任一项不符合，立即 BLOCKED_ENV，不得继续。
+执行隔离恢复脚本必须有独立、有效且尚未消耗的授权。
+不得将历史授权、已消耗授权或一般性的发行版启动要求解释为隔离恢复授权。
+同时同步 Gate 0 ②→③ 的说明：启动后先只读检查，只有取得相应授权才能执行恢复脚本。
+这项是 P0，因为它关系到自动化流程是否可能越权修改网络隔离。
+P0-2：原子封存的目录 fsync 失败被静默忽略
+我检查了 05-g3_driver_v13.py 中的 _write_json_atomic()。
+当前顺序是：
+同目录创建临时文件；
+json.dump；
+flush；
+文件 fsync；
+close；
+os.replace；
+目录 fsync。
+前六项的异常会进入清理路径，这是正确的。
+但第七项现在是：
+try:
+    dfd = os.open(d, os.O_RDONLY)
+    try: os.fsync(dfd)
+    finally: os.close(dfd)
+except Exception:
+    pass
+这意味着目录 fsync 失败时，函数仍然正常返回，finish() 可能把 Observer 标记为 sealed=True。
+这与函数注释中“任何阶段失败”的表述不完全一致。
+要求：
+明确目录 fsync 的语义：是封存成功的必要条件，还是仅用于提高崩溃后的持久性保障。
+如果它是必要条件，失败必须进入 seal_errors，不得标记 sealed=True。
+如果它只是 best-effort，则应明确写入设计说明和 summary，不能把它描述为所有阶段均已完成持久化。
+增加目录 fsync 失败的测试，不能只测文件 fsync 失败。
+另外，现有 F2–F5 测试覆盖了部分写入、文件 fsync、close、replace，值得肯定。这部分测试不能证明目录 fsync 也已经覆盖。
+R4-01、R4-03、R4-04
+这三项我不要求继续扩大。
+gpt_rulings 已经是 127–131 五条完整字符串，顺序、长度、唯一性均有检查。
+六-A 的 consumed=true、reuse_forbidden=true 已进入 binding，授权草案也明确禁止复用。
+SHA 链的生成顺序合理，任务书、脚本清单、binding、授权草案之间的关系清楚。
+R4-04 的 SHA 我核对了文件中声明的对应关系，但没有在我的环境里独立下载 RAR、解压后重新计算全部文件 SHA。冻结前仍由 ZCode 按原流程重算并回填 FINAL 文件名及 SHA。
+二、事件 C：批准一次新的隔离恢复
+批准一次，独立授权
+我的判断是：需要恢复，而且可以现在授予一次新的、严格限定的隔离恢复授权。
+原因很直接：
+18:09 六-A 恢复后，rp_filter all/eth0 = 0/0；
+18:21 干跑 #4 仍然是 0/0；
+18:26 左右 Ubuntu-24.04 的 VHDX 发生写入；
+20:08 干跑 #5 发现 rp_filter all=2、eth0=0；
+其他隔离检查仍然符合记录。
+目前的隔离状态已经不满足任务书要求，不能继续 S06。
+需要区分两个判断：
+VHDX mtime 是 Ubuntu-24.04 再次运行的证据，但不能单独证明是谁启动的。
+当前 rp_filter all=2 是已经观测到的环境异常，不需要先查清启动来源才可以决定恢复。
+因此，我批准一次新的隔离恢复，但这次授权与 GPT建议130 六-A 完全独立。
+新授权边界
+执行前必须先采集：
+wsl.exe -l -v：确认 Ubuntu-24.04、docker-desktop 均为 Stopped，bench-pilot-disposable 为 Running。
+隔离脚本完整 SHA-256，必须与任务书记录的完整值一致。
+当前 ip rule、main/table 100 路由、IPv6 路由。
+rp_filter 的 all、default、eth0、docker0 当前值。
+代理 PID、监听地址、Docker Engine 状态。
+执行前的网络规则及路由快照。
+满足条件后：
+仅允许在 bench-pilot-disposable 内执行一次：
+bash /root/g2/g1c_apply_isolation.sh
+执行后只做只读复验：
+rp_filter all/eth0 = 0/0；
+main 无 default route；
+table 100 的 default route 符合既定值；
+IPv6 只有 link-local 路由；
+rule 100 的 fwmark 0x1 正确；
+SO_MARK 0x1 的 allowlist 连通性检查通过。
+同时检查代理仍监听 127.0.0.1:18080，并确认 TcpExtIPReversePathFilter 没有在复验期间增长。
+禁止事项：
+不启动 Ubuntu-24.04 或 docker-desktop。
+不执行裸 wsl.exe，所有 WSL 命令必须明确指定 -d bench-pilot-disposable。
+不手动修改 sysctl。
+不删除 Docker 网桥。
+不重启 Docker Engine 或代理。
+不修改 allowlist、路由策略或 Docker daemon 配置。
+不构建镜像、不运行 S06。
+如果脚本 SHA 不符、前置状态不符合或六项复验任一失败，立即停止，保持 BLOCKED_ENV，不得继续尝试第二次恢复。
+这次恢复完成后，必须生成独立事件记录，标记为 isolation-recovery-event-C，写明新授权来源、执行时间、脚本 SHA、前后状态、rc 和六项复验结果。不得覆盖六-A 的历史证据。
+三、其余三项沿用 GPT建议131
+| 项目 | 最终裁定 |
+| Entitlement | R-D，当前环境 BLOCKED_ENV |
+| docker-container builder | 不批准创建 |
+| Docker daemon 配置 | 不修改 |
+| Keepalive PID 4476 | 不续期、不重启、不另起，允许自然到期 |
+| S06 | NOT AUTHORIZED |
+| S07–S13 | NOT STARTED |
+特别强调：新的隔离恢复授权不等于 entitlement 授权，也不等于 S06 执行授权。即使隔离恢复成功，precheck 的核验 5b 仍会因 R-D 阻塞。
+四、rev5 只需两项修订
+| 编号 | 要求 | 优先级 |
+| R5-01 | 统一 §2.2、§3.8、§3.9 的隔离恢复授权语义，消除自动恢复与单独授权冲突 | P0 |
+| R5-02 | 明确目录 fsync 失败语义，并补对应测试 | P0 |
+R5 完成后，重算 SHA 链，提交新的冻结候选。我会集中复核这两项，不重新审查已经通过的 R4-01、R4-03，也不要求再增加无意义的机械检查数量。
+当前总裁定：rev4 暂不冻结；事件 C 的一次性隔离恢复已批准；entitlement 继续阻塞；keepalive 不续期；S06 不授权。
+这次真的只剩两个技术闭环了。我们把它们做扎实，不再让任务书陷入无休止的版本循环。
+
