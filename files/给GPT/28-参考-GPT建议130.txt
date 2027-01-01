@@ -1,0 +1,216 @@
+G3 v1.3 rev2 复核与三项裁定
+这次 rev2 的质量有明显提升。GPT建议129 的三个 P0 和八个 P1，从代码实现和提交的测试证据看，绝大部分已经闭合。99 项检查的颗粒度也足够，不需要继续单纯增加数量。
+但我还不能签发 FINAL ACCEPTED：entitlement 的 R-A 规则不成立，driver 的 finally 兜底停止还缺少停止结果确认。另外，环境事件 A、B 必须先处理，不能带着当前状态进入 S06。
+先给三个问题的核心结论：
+| 问题 | 我的裁定 |
+| ① entitlement | 不接受 R-A采用 R-D：当前证据不足，保持 BLOCKED_ENV，不修改 Docker daemon |
+| ② keepalive | 建议批准一次新 keepalive建议 21600 秒，并更新身份绑定；保留 10920 秒最低剩余要求 |
+| ③ 隔离恢复 | 建议批准一次受限恢复使用已绑定 SHA 的原脚本，只在 bench-pilot 内执行；禁止启动 Ubuntu-24.04 / docker-desktop 的条款写入 §3.9 |
+| §四-b S-1 | 设计接受，代码需补停止确认 |
+下面解释具体依据和边界。
+① entitlement：选择 R-D，不接受 R-A
+我不接受 R-A none_required。
+这不是对 ZCode 的实现能力有疑问，而是它所依据的 Docker 语义不成立。
+Docker 官方文档对 BuildKit entitlement 的描述很明确：
+docker buildx build --allow network.host 是构建请求侧的授权；
+BuildKit daemon 还必须允许 network.host；
+daemon 侧允许列表通过 --allow-insecure-entitlement network.host 或 BuildKit 配置启用；
+insecure-entitlements 默认是禁用的。
+Docker Docs+2
+因此，下面这组事实：
+Driver: docker
+dockerd 没有 --allow-insecure-entitlement
+没有 /etc/docker/daemon.json
+没有独立 buildkitd.toml
+worker.network: host
+不能推出 daemon 默认允许 network.host。
+尤其要区分：
+worker.network: host 描述的是 BuildKit worker 的网络模式，不等于 daemon 已授权构建请求使用 network.host entitlement。
+对四种方案的裁定
+| 方案 | 裁定 | 原因 |
+| R-A none_required | 不接受 | 把无覆盖配置推导成默认允许，与官方文档的默认禁用语义冲突 |
+| R-B dockerd_flag | 不接受为当前证明规则 | 官方文档描述的是 BuildKit daemon 的启动参数，不应未经证明就把它等同于 dockerd 参数 |
+| R-C buildkitd_toml | 有条件可用，但当前不成立 | 必须证明实际运行的 daemon 读取了该配置；当前环境没有这份配置 |
+| R-D | 采用 | 无法证明 daemon 侧允许时，保持 BLOCKED_ENV，不构建、不修改 daemon |
+具体要求：
+v13-entitlement-evidence-rule.json 的 mode 改为 gpt_other，或定义等价的 BLOCKED_UNPROVEN 模式。
+precheck 对当前环境的 entitlement 判定必须失败关闭。
+保留当前只读证据，不能删除 R-A 失败的依据。
+不要为了让 precheck 通过而修改 daemon 配置、创建新 builder 或改变 BuildKit driver。
+如果以后确实要启用 entitlement，另行提交具体方案和变更授权。
+这意味着：rev2 的 entitlement 实现逻辑是合格的，但当前环境的 5b 不能 PASS。 这是环境能力未被证明，不是脚本 bug。
+② keepalive：建议批准一次新的 21600 秒 keepalive
+当前 PID 474 的身份记录本身没有问题，但它的剩余时间已经不满足执行要求。
+按你提供的记录：
+原进程启动：15:03:38；
+原进程到期：19:03:38；
+要求 S06 启动时至少剩余 10920 秒；
+原进程最迟必须在 16:01:38 前启动 S06；
+该时间已经过去。
+不建议修改 10920 秒这个要求。 它来自 S06 scope 10800 秒加 120 秒余量，是合理的保护条件。
+我的建议是：批准启动一次新的 sleep 21600，而不是再启动一个 14400 秒进程。
+这样有三个好处：
+六小时总时长给冻结、授权和 S06 启动留出更合理的时间窗口。
+仍然要求 S06 启动时至少剩余 10920 秒，不降低安全标准。
+不需要改变 S06 的 10800 秒 scope、10740 秒构建 timeout 和 120 秒余量。
+执行边界
+我建议批准的范围仅为：
+在 bench-pilot-disposable 内启动一个新的 keepalive；
+不启动 Ubuntu-24.04 或 docker-desktop；
+记录新 PID、完整 cmdline、starttime ticks、PPID、启动时间和预计到期时间；
+修改 precheck 中的预期时长和身份常量；
+更新 v13-version-binding.json；
+重新计算脚本、清单、任务书、binding、授权草案和机械检查的 SHA 链；
+旧 PID 474 的记录保留为历史证据，不覆盖。
+新进程应当使用唯一、可识别的命令行，不能只凭 sleep 21600 就认定身份。必须与新启动记录联合核验。
+特别注意： 新 keepalive 的启动本身不等于 S06 授权。即使它启动成功，也不能越过 v1.3 冻结和用户重新授权这两道门槛。
+另外，当前授权草案 §四写着不得续期或重启 keepalive。应改成准确的表述：
+允许一次经单独批准的 S06 前置 keepalive 建立；
+该进程启动后不得自行续期、重启或另起第二个；
+剩余时间不足 10920 秒时仍然 BLOCKED_ENV。
+③ 环境事件 A：建议批准一次隔离恢复
+这件事我建议批准，而且不应该拖到 S06 前才处理。
+事件记录显示，Ubuntu-24.04 启动后修改了共享网络命名空间中的 rp_filter，导致：
+net.ipv4.conf.all.rp_filter 从 0 变为 2；
+rp_filter 六项检查不再全部符合 G1 基线；
+带 SO_MARK 0x1 的连接回包被反向路径过滤；
+BUILD 代理当前无法正常完成外部连接。
+这是实际环境状态失配，不是通过改任务书就能解决的问题。
+建议批准的唯一恢复动作
+建议批准
+在 bench-pilot-disposable 内执行一次：
+bash /root/g2/g1c_apply_isolation.sh
+执行前必须：
+确认 Ubuntu-24.04 为 Stopped。
+确认 docker-desktop 为 Stopped。
+确认当前命令明确指定 bench-pilot-disposable。
+重新计算脚本 SHA-256，必须精确匹配：
+63eac81fe33e59e48a44d4b6318081b828aecccf04263e533b94f7bd99e9dcaa
+5. 保存执行前的 ip rule、路由、IPv6 路由、rp_filter、接口和脚本 SHA 证据。
+执行后：
+保存脚本返回码；
+保存六项隔离复验；
+rp_filter all/eth0 必须恢复为 0/0；
+确认 main 无默认路由；
+确认 table 100 的默认路由正确；
+确认 IPv6 仅 link-local；
+确认 rule 100 与 fwmark 0x1 的规则正确。
+不授权其他操作：
+不删除两个孤儿 Docker 网桥；
+不修改手工 sysctl；
+不启动或重启 Docker Engine；
+不重启 BUILD 代理；
+不修改 allowlist；
+不进行镜像构建。
+如果恢复脚本失败或六项复验有任何一项不通过，立即停止，保留现场并提交复核。
+恢复完成后，BUILD 代理是否真正恢复，还需要通过既有 allowlist 内的只读连通性检查确认；不能仅凭 rp_filter=0/0 就宣称代理已经恢复正常。
+§3.9 应增加明确的发行版约束
+接受增加「S06 期间不得启动 Ubuntu-24.04 / docker-desktop」条款。
+建议写入以下内容：
+S06 前确认 Ubuntu-24.04、docker-desktop 均为 Stopped。
+所有 WSL 命令必须显式使用 wsl.exe -d bench-pilot-disposable。
+禁止使用不带 -d 的 wsl.exe 启动命令。
+S06 全程保持 Ubuntu-24.04、docker-desktop 为 Stopped。
+如发现其中任一发行版启动，立即停止 S06，记录时间和环境状态，重新检查共享网络命名空间的隔离状态。
+隔离状态发生变化时，必须重新执行授权范围内的隔离恢复与复验；不得继续构建。
+这条限制不是多余的文档装饰。它直接对应这次已经发生的真实环境故障。
+四、§四-b S-1：finally 兜底 stop scope 的设计接受，但代码还差一步
+我认可这个修订方向。
+原来的问题确实严重：barrier 未释放时，scope 内的 shell 会持续忙等，最长可占用 10800 秒。通过 finally 兜底停止 scope，是正确的补救措施。
+但我检查了 rev2 的 driver，发现：
+if not barrier_released:
+    try:
+        subprocess.run(["systemctl", "stop", unit + ".scope"], timeout=15)
+    except Exception:
+        pass
+这里仍然有一个问题：
+停止命令失败时，异常被吞掉了；停止命令返回后，也没有确认 scope 确实已经停止。
+因此，当前实现只能证明「尝试执行了 stop」，不能证明「scope 已停止」。
+而且 scope 启动之后、进入这层 try/finally 之前，仍有少量初始化代码。如果这些代码异常退出，也没有被最外层 finally 覆盖。
+要求的最后补修
+把 scope 创建之后的初始化、observer 创建、采样、监督启动和 barrier 释放，统一纳入最外层 try/finally。
+barrier 未释放时执行 systemctl stop。
+记录 stop 命令返回码和异常。
+停止后只读查询 systemctl show，核实 scope 状态。
+进一步核验对应 cgroup 是否消失。
+无法确认停止时，summary 必须明确记录 SCOPE_STOP_UNCONFIRMED，不能只写原始启动失败原因。
+裁定：接受 finally 兜底 stop scope 作为 v1.3 的声明变更；当前 rev2 的实现还不能据此判定完全闭合。
+这只需要一次局部修改，不需要推翻 observer 的四态设计，也不需要修改 S1 的判定逻辑。
+五、rev2 的 P0/P1、测试和机械检查总评
+P0 / P1 闭合情况
+| 项目 | 复核结论 |
+| P0-1 VERDICT 唯一出口 | 通过 |
+| P0-2 entitlement 前置证明 | 代码通过，规则未通过 |
+| P0-3 代理精确绑定 | 通过 |
+| P1-1 Windows 身份字段 | 通过 |
+| P1-2 时间新鲜度 | 通过 |
+| P1-3 keepalive 身份 | 身份核验通过，剩余时间失败 |
+| P1-4 daemon 资源对账 | 通过 |
+| P1-5 observer 生命周期 | 部分通过，scope 停止确认未闭合 |
+| P1-6 失败路径监听 diff | 通过 |
+| P1-7 代理日志摘要 | 通过 |
+| P1-8 BUILD_OK 追加 | 通过 |
+99/99 是否够用？
+够用，不需要为了数字继续扩张。
+这次相比 rev1，增加的控制流检查、失败出口、静态语法检查和单元测试，已经有了合理颗粒度。
+尤其值得肯定的是：
+干跑 #1 真的暴露了两个会导致永久阻塞的脚本 bug；
+干跑 #2 能够正确返回 BLOCKED_ENV，而不是错误放行；
+ZombieObserver 的稳定采样、中途缺口、尾部消失和缺失 cgroup 均有测试；
+代理摘要用真实 BUILD proxy.log 测试，而不是只拿人工构造的理想日志测试。
+沙箱干跑可以作为限定范围的脚本运行测试证据。 它证明了 precheck 在沙箱条件下的实际运行行为，尤其是错误出口和 fail-closed 结果。
+但证据边界必须保持清楚：
+precheck 干跑不是 S06；
+OUT=/tmp 的副本只证明除输出路径外相同的脚本逻辑；
+driver 单元测试不等于 systemd scope + watchdog + S1 + S2 的完整集成验证；
+代理摘要测试不等于真实构建；
+没有任何证据证明本轮已完成 Docker 构建。
+我没有在本轮独立重跑 99 项检查生成器，也没有独立下载并复算 RAR 的 SHA-256。以上是基于 GitHub 文件内容、SHA 引用关系和包内测试记录的审查，不冒充独立执行验证。
+建议再补的少量检查
+不需要重新设计机械检查，只需在下一版增加几项：
+systemctl stop 返回非零时，summary 必须记录失败。
+systemctl stop 返回 0 但 cgroup 仍存在时，不得判定停止成功。
+scope 创建后、进入原有 try 之前发生异常时，也必须执行兜底停止。
+observer join(timeout=3) 后仍存活时，必须判定封存异常。
+observer summary 写入失败时，不得将 sealed=true 当作完整封存成功。
+R-D 规则下，entitlement 未证明时必须稳定返回 BLOCKED_ENV。
+另外，任务书目前称「六类前置核验」，但实际编号是核验 0 到核验 6。建议统一称为：
+六类运行环境核验（1–6）+ 一类版本绑定核验（0）。
+这是小的术语修正，不需要扩展新的检查体系。
+六、我给出的环境处置授权边界
+这里把三件事分开，避免误解成一次授权覆盖全部操作。
+A. 隔离恢复：批准一次。
+允许在确认 Ubuntu-24.04 和 docker-desktop 均停止、脚本 SHA 精确匹配后，在 bench-pilot-disposable 内执行一次既有隔离脚本，并完成前后证据采集。
+不包含删除网桥、修改代理、启动 Docker Engine 或构建。
+B. 新 keepalive：批准一次。
+允许在 bench-pilot-disposable 内建立一个新的 21600 秒 keepalive，记录完整身份并更新 v1.3 的常量、版本绑定和 SHA 链。
+不包含启动第二个 keepalive，不包含预算监控重启。
+C. S06 构建：不批准。
+原因不是 rev2 的主体脚本仍然不可用，而是 entitlement 目前无法得到符合要求的 daemon 侧证明；此外 driver 的 scope 停止确认还需补修。
+因此 A、B 完成，也不能自动进入 S06。
+七、下一版的最小修改清单
+建议 ZCode 将本轮修改控制在以下范围，不再扩展其他架构：
+| 优先级 | 修改内容 |
+| P0 | entitlement 规则改为 R-D，当前环境明确 BLOCKED_ENV |
+| P1 | driver finally 覆盖所有 scope 创建后的路径，并验证 scope 停止结果 |
+| P1 | observer 检查 join 和 summary 写入失败 |
+| P1 | keepalive 改为新身份、新时长，建议 21600 秒 |
+| P1 | §3.9 增加 Ubuntu-24.04 / docker-desktop 全程不得启动的约束 |
+| P2 | 统一「六类核验 + 核验0」术语 |
+| P2 | 更新授权草案，允许一次前置 keepalive 建立，禁止后续自行续期 |
+完成后，重算所有受影响 SHA，提交 rev3 冻结候选。
+本轮最终状态
+| 项目 | 状态 |
+| v1.2 FINAL | 保持冻结只读 |
+| rev2 P0/P1 | 主体修复通过，尚有未闭合项 |
+| entitlement | BLOCKED_ENV |
+| 隔离恢复 | 批准一次受限恢复 |
+| 新 keepalive | 批准一次建立 |
+| driver finally | 补停止确认 |
+| 99 项机械检查 | 颗粒度足够 |
+| rev2 冻结 | 不通过 |
+| S06 v1.3 | 未授权、不得启动 |
+| S07–S13 | NOT STARTED |
+最后强调一个关键点： 这次已经从「反复修改文档」推进到了真实的脚本干跑和单元测试，方向是对的。下一轮不要再增加 Gate，也不要重做 S00–S05。把 entitlement 的真实能力边界、scope 兜底停止和两个环境事件处理清楚，就可以进入 v1.3 最终冻结审查。
+这轮没有执行任何本机命令、没有重新应用隔离、没有启动 keepalive，也没有启动构建。
+
