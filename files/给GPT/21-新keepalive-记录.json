@@ -1,0 +1,29 @@
+{
+  "schema": "g3-v13-keepalive-record-v1",
+  "run_id": "g3-r3-20270101",
+  "authority": "GPT建议130 ②/六-B (approved once)",
+  "tag": "g3-r3-keepalive-v13-20270101",
+  "pid": 4476,
+  "cmdline": "g3-r3-keepalive-v13-20270101 21600",
+  "state": "S",
+  "ppid": 4458,
+  "starttime_ticks": 1121920,
+  "start_wall": "2027-01-01T18:10:33+0800",
+  "expires_wall": "2027-01-02T00:10:33+0800",
+  "duration_s": 21600,
+  "tagged_process_count": 1,
+  "history": {
+    "pid": 474,
+    "cmdline": "sleep 14400",
+    "starttime_ticks": 442,
+    "ppid": 322,
+    "start_wall": "2027-01-01T15:03:38+08:00",
+    "expires_wall": "2027-01-01T19:03:38+08:00",
+    "note": "old keepalive; untouched; expires on its own"
+  },
+  "rules": [
+    "no renew / no restart / no second instance after this approved start",
+    "S06 start requires remaining >= 10920 s else BLOCKED_ENV",
+    "keepalive start is NOT an S06 authorization"
+  ]
+}
