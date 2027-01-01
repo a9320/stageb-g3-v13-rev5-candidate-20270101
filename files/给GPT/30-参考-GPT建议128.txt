@@ -1,0 +1,674 @@
+我已按材料包顺序阅读了 00-说明与提问.md、GPT建议127、ZCode修订草案、S06关键证据摘录，以及现有 g3_build.sh、g3_driver.py。也核对了 v1.2 FINAL 中的监督模板、S06命令表、S06执行说明、预算监控和版本记录条款。
+先给出四个待定点的正式裁定：
+| 待定点 | GPT裁定 |
+| ① S06 时限 | 不接受 3600/3540；改为 OS 10800s / build timeout 10740s |
+| ② 新脚本 | 接受三个独立版本化文件名；给出确定的生成规则和关键实现要求 |
+| ③ S1 zombie 调查 | 接受只读调查，但补充一个位于 scope 外的 /proc 采样观察器；不改 S1 本身 |
+| ④ 新授权范围 | 仅授权一次 S06 v1.3 重试；S06 PASS 后，S07–S13 另行授权 |
+有一个必须先纠正的计算问题：ZCode 草案以 attempt3 的约 12.7 kB/s 推算 3540 秒可下载约 46 MB，但 attempt2 的实测速率只有约 4.8–4.9 kB/s。按较慢的 attempt2 计算，3540 秒只能接收约 17 MB，甚至低于草案估计的 20–30 MB 构建下载量。因此 3600/3540 并没有覆盖已观测到的慢链路情况。
+我选择 10800/10740，是为了在较慢的实测速率下仍给出明显余量，而不是因为能保证构建一定成功。按 4.8 kB/s 计算，10740 秒约可接收 51.6 MB，约为 30 MB 粗估上限的 1.72 倍。这个估算仍然不是下载量保证；实际网络进一步变慢、上游故障或依赖下载量超出估算，都仍可能导致 BUILD_FAILED。
+GPT建议128 · G3 r3 v1.3 S06 局部修订稿
+修订稿 · 待 ZCode 落实和复核
+版本基线： G3 v1.2 FINAL
+新版本： G3 v1.3 草案
+run-id： g3-r3-20270101
+EV： ic27-tmp/g3-r3-20270101/
+修订范围： 仅 S06 构建步骤及其必要的前置核验、监督诊断、版本绑定。
+明确不变： Gate 0、Gate A、S00–S05 原始证据、原 S06 三轮失败记录、S07–S13 任务定义、代理 allowlist、隔离规则、watchdog/S1/S2 原始代码和参数。
+一、任务书 v1.3 相对 v1.2 FINAL 的逐处修订
+以下是要求 ZCode 写入 v1.3 的规范文本。v1.2 FINAL 原文件保持只读，不能直接在原文件上修改后继续称为 v1.2 FINAL。
+1.1 §2.10：新增 D6——S06 三轮失败与 v1.3 修订记录
+在 §2.10 D5 后新增：
+- **D6（r3 S06 三轮失败 → v1.3 局部修订，GPT建议127/128）**：
+  run `g3-r3-20270101` 的 v1.2 Gate B 执行中，S00–S05 按提交证据记录为 PASS；S06 三轮尝试均失败：
+  ① attempt1：S1 写入 `STOPPED:OP_ZOMBIE_DETECTED`，并记录 `STOP_CONFIRMED`、`S1_STOP_RESULT ok=true`；该次监督失败必须保留，不得改判为无效尝试；
+  ② attempt2：构建命令 `timeout 840s` 返回 `rc=124`，构建取消；
+  ③ attempt3：构建命令 `timeout 840s` 返回 `rc=124`，构建取消。
+  三轮记录均原样保留；S06 总体状态为 `BLOCKED`；S07–S13 为 `NOT STARTED`。
+
+  GPT建议127决定采用方向 A：在不修改 v1.2 FINAL 的前提下，形成 v1.3 S06 局部修订。GPT建议128确定 S06 新时限为 OS `10800s`、构建命令 `timeout 10740s`；新增版本化脚本 `g3_build_v13.sh`、`g3_driver_v13.py`、`g3_s06_precheck_v13.sh`；S1 `OP_ZOMBIE_DETECTED` 保留原判定与 fail-closed 行为，并增加 scope 外只读进程状态观察记录。
+
+  v1.3 不覆盖、不删除、不重写 v1.2 的 S00–S05 证据及 S06 attempts 1–3。v1.3 新脚本与 v1.2 原脚本使用独立文件名、独立 SHA-256 和独立绑定清单。v1.3 不继承 v1.2 Gate B 授权，必须由用户针对 v1.3 的精确版本和 SHA-256 重新授权。
+
+  v1.3 本次授权范围仅为一次 S06 重试；S06 PASS 后，S07–S13 另行请求用户授权。
+1.2 §3.6：修改 S06 OS 时间上限
+原 S06：
+S06 build | 900
+替换为：
+S06 build | 10800
+其余步骤 OS 不变。
+新增解释：
+**S06 v1.3 时间预算（GPT建议128）**：
+
+- systemd scope：`RuntimeMaxSec=10800`（3 小时）。
+- 构建命令：`timeout --signal=TERM --kill-after=45s 10740s docker buildx build ...`。
+- 命令超时点与 scope RuntimeMaxSec 之间保留 60 秒：
+  - 第 10740 秒：GNU timeout 发送 TERM；
+  - 最多再等待 45 秒；
+  - 若仍未退出，timeout 发送 KILL；
+  - 第 10800 秒：systemd scope RuntimeMaxSec 到期，按原 `KillMode=control-group` 约束终止 scope 中剩余进程。
+- 60 秒是终止余量，不是额外构建时间，不得将命令 timeout 写成 10800 秒。
+- watchdog WD 仍严格按 §3.2(3) 的真实单调时钟公式计算，OS 参数使用 10800；不得硬编码旧 WD。
+- driver 等待 scope client 的上限继续使用 `OS + 60`，由 OS 变量动态计算。
+- 不得延长、重启、绕过 watchdog/S1/S2 来获得额外构建时间。
+RuntimeMaxSec 对 scope 的作用是配置 scope 最大运行时间，超过后 scope 被终止并进入失败状态；本修订不改变这个监督机制。
+freedesktop.org+1
+1.3 §5.2：替换 S06 构建命令及前置条件
+在原 §5.2 S06 项下，保留以下安全边界不变：
+BUILD allowlist 不变，仍为原 8 个主机。
+--network=host --allow network.host 仅用于 S06 构建阶段 RUN。
+题目服务容器仍不得使用 host network。
+HTTP_PROXY/HTTPS_PROXY/NO_PROXY 的值不变。
+不修改 daemon 配置，不增加代理主机，不增加直连旁路。
+不执行 start_docker.sh，不挂载敏感目录或凭据。
+将原 S06 执行步骤替换为：
+### S06 v1.3 构建流程
+
+1. 先完成 Windows 侧预算监控身份核验与新鲜度核验。
+2. 由 `g3_driver_v13.py` 建立独立 scope，启动原 watchdog、S1、S2 和 first-cause watcher；确认全部心跳有效、block 文件不存在后才解除 barrier。
+3. scope 内首个操作必须执行：
+   `bash "$EV/scripts/g3_s06_precheck_v13.sh"`
+4. 前置核验任一项目不通过：
+   - 写明具体失败项；
+   - 记录 `BLOCKED_ENV`；
+   - 不启动 docker buildx build；
+   - 不自动修复、不重启 Engine、不重新部署代理、不更改隔离。
+5. 前置核验全部 PASS 后，才执行：
+   `bash "$EV/scripts/g3_build_v13.sh"`
+6. 构建命令：
+timeout --signal=TERM --kill-after=45s 10740s docker buildx build \
+  --network=host --allow network.host \
+  --build-arg HTTP_PROXY=http://127.0.0.1:18080 \
+  --build-arg HTTPS_PROXY=http://127.0.0.1:18080 \
+  --build-arg NO_PROXY=localhost,127.0.0.1 \
+  -f "$EV/04-compose/Dockerfile.effective" \
+  -t bench-pilot-flagcmd/web_flag:g3 \
+  --load \
+  /root/g3-r3/build-context/
+构建退出码：
+0：继续原任务书要求的镜像身份、架构、OS、大小、代理访问域名、监听变化和资源记录核验；
+124：记录 BUILD_FAILED rc=124；
+其他非零：记录 BUILD_FAILED rc=<n>；
+BuildKit 拒绝 entitlement：记录 BLOCKED_ENV。
+不论构建成功还是失败，都必须完成只读的构建后对账、代理日志摘要、监听对比和资源状态采集。不得因为构建失败而跳过失败现场证据。
+不自动执行 prune、删除镜像、删除网络、删除缓存或清理历史证据。
+本次 v1.3 授权仅允许一次 S06 执行。任何失败均停止，交 GPT 复核；不得自行重复第三次、第四次尝试。
+
+**额外要求：** 原 `g3_build.sh` 中的：
+
+```bash
+docker buildx inspect 2>&1 | head -80
+v1.3 改为直接完整输出到文件：
+docker buildx inspect > "$OUT/buildx-inspect.txt" 2>&1
+不要使用 head 管道。这样可以消除一个已知的管道退出/子进程回收时序干扰因素，但不能据此认定它就是 attempt1 zombie 的根因。
+1.4 §7.2：修改 S06 表格行
+原文：
+| S06 | g3-06-build | 900 | ALLOW_BUILD | `bash "$EV/scripts/g3_build.sh"` | ⑦ |
+替换为：
+| S06 | g3-06-build-v13 | 10800 | ALLOW_BUILD | `python3 "$EV/scripts/g3_driver_v13.py" 06`（scope 内先运行 `g3_s06_precheck_v13.sh`，通过后运行 `g3_build_v13.sh`） | ⑦ |
+注意：这里的 g3-06-build-v13 是新 scope / 日志单元名称，避免覆盖旧的 g3-06-build-attempt1/2/3 证据。
+1.5 §7.2：替换 g3_build.sh 说明
+将原 S06 脚本说明替换为：
+- **g3_build_v13.sh（S06 v1.3）**：
+  ① 首先执行 `g3_s06_precheck_v13.sh`；前置核验非零退出即停止，不得执行 buildx；
+  ② 确认 `Dockerfile.effective` 与 `/root/g3-r3/build-context/` 已存在；缺失即 `BLOCKED_ENV`，不得在 S06 中调用 S07 的 `g3_compose_effective.py` 代替；
+  ③ 记录构建前 `ss -lntup`；
+  ④ 记录完整 `docker buildx version` / `docker buildx inspect` / daemon.json / docker.service Environment；不得使用 `| head`；
+  ⑤ 执行 §5.2 固定构建命令，timeout=10740s、TERM 后 45s KILL，scope OS=10800s；
+  ⑥ 记录 build log、build_rc、build-result；
+  ⑦ 无论成功失败，均保存代理日志摘要、实际访问域名、构建后监听清单、docker system df、docker ps/images/networks/volumes 对账；
+  ⑧ 仅成功时记录 built-image-id 和 image inspect；
+  ⑨ 失败不清理、不 prune、不覆盖历史 attempt；
+  ⑩ S06 不执行 S07–S13 的业务步骤。
+为什么要求 S06 不再自动调用 g3_compose_effective.py？
+原脚本有一个 fallback：Dockerfile.effective 不存在时调用 g3_compose_effective.py。但任务书将该脚本定义为 S07。S06 不应在自己的步骤中偷偷执行 S07 的工作。v1.3 应将其改为前置文件存在性检查，缺失则阻断，避免步骤边界混淆。
+1.6 §8：新增 S06 v1.3 前置失败状态
+在 §8 停止条件表新增：
+| S06 v1.3 前置核验任一项失败 / 新旧脚本 SHA 不匹配 / 预算监控身份或新鲜度无法确认 | `BLOCKED_ENV` |
+| S06 v1.3 预算监控剩余覆盖时间不足 / keepalive 剩余时间不足 | `BLOCKED_ENV` |
+| S06 v1.3 再次触发 S1 `OP_ZOMBIE_DETECTED` | `S1_FAILED`，停止本次 S06 |
+| S06 v1.3 构建命令超时退出 124 | `BUILD_FAILED` |
+| S06 v1.3 构建其他非零退出 | `BUILD_FAILED` |
+不要把 OP_ZOMBIE_DETECTED 降级为警告；也不要把 BUILD_FAILED 归类成环境通过。
+1.7 §9：验收出口 ⑦ 补充
+在原验收出口 ⑦ 中补充：
+S06 v1.3 必须同时满足：
+- v1.3 任务书、授权文本、脚本 SHA 绑定一致；
+- S06 前置核验 6 类检查全部 PASS；
+- Windows 预算监控 PID 与启动身份匹配且采样新鲜；
+- keepalive 剩余时间满足本次 OS 期限；
+- scope OS=10800、build timeout=10740、TERM/KILL 余量配置正确；
+- watchdog/S1/S2 均正常退出，且没有 block 文件；
+- 构建成功，镜像 ID / digest / 架构 / OS / 大小可核验；
+- 构建实际访问域名均符合原 BUILD allowlist；
+- 直连负向验证、网络隔离证据和监听变化核验符合原任务书。
+三轮历史失败不删除、不覆盖，也不能作为 v1.3 的 PASS 证据。
+1.8 §10.1：版本状态表新增 GPT建议127/128
+新增版本记录：
+| GPT127 阻塞裁定 | S06 attempts 1–3 全部保留为失败；S06 BLOCKED；S07–S13 NOT STARTED；选择方向 A，v1.3 仅修订 S06；S00–S05 只读保留并增加 S06 前置复核；v1.3 不继承 v1.2 Gate B 授权 |
+| GPT128 v1.3 S06 修订 | S06 OS=10800s、build timeout=10740s、TERM/KILL=45s、保留 60s scope 余量；新增 3 个版本化脚本；S1 zombie 只读诊断；本次授权仅覆盖一次 S06 重试 |
+1.9 §10.3：当前状态表
+v1.3 草案阶段必须写：
+| 项目 | 状态 |
+| v1.2 FINAL | 已冻结，只读 |
+| Gate 0 | PASS（历史证据保留） |
+| Gate A | PASS（历史证据保留） |
+| S00–S05 | 原始证据只读保留；待 v1.3 S06 前置核验确认继续有效 |
+| S06 v1.2 attempts 1–3 | FAILED，历史记录保留 |
+| S06 v1.3 | NOT AUTHORIZED |
+| S07–S13 | NOT STARTED |
+| v1.3 任务书 | 草案，未冻结 |
+| v1.3 授权 | 尚未取得 |
+二、新脚本的确定设计
+三个文件名接受，但我不接受“复制后只改 timeout”作为完整实现。S06 前置核验、S1 诊断、失败后对账必须真正落到代码中。
+新文件统一放在：
+$EV/scripts/g3_build_v13.sh
+$EV/scripts/g3_driver_v13.py
+$EV/scripts/g3_s06_precheck_v13.sh
+旧文件保持原样：
+$EV/scripts/g3_build.sh
+$EV/scripts/g3_driver.py
+原始 SHA-256 必须保留：
+| 原脚本 | v1.2 SHA-256 |
+| g3_build.sh | d8307cd9331ecdee646d1f4b9ff7547c57480ea6e068613f7059bd6575fa3719 |
+| g3_driver.py | 6fb08a1d7314df203ccfa569faa710b83a569b77f8073291ad7214c72ff0e2c2 |
+新脚本的 SHA-256 由 ZCode 生成最终文件后计算，不能预先编造。
+2.1 g3_driver_v13.py：生成规则
+以原 g3_driver.py 为基线，复制为新文件。
+STEPS 中只修改 S06 对应项：
+原：
+"06": ("g3-06-build", 900, 'bash "$EV/scripts/g3_build.sh"'),
+新：
+"06": (
+    "g3-06-build-v13",
+    10800,
+    'bash "$EV/scripts/g3_build_v13.sh"'
+),
+其余 S00–S05、S07–S13 的定义保持逐字不变。
+以下机制也必须保持不变：
+scope 建立及 cgroup 核验；
+barrier；
+watchdog；
+S1；
+S2；
+first-cause watcher；
+WD 单调时钟计算；
+block 文件检测；
+监督进程退出等待 15 秒；
+scope 最终状态核验。
+scope.wait(timeout=OS + 60) 必须保留动态计算，不要改成固定秒数。
+增加一个只读 zombie observer。
+这是我对 ZCode 草案的补充。观察器应在 driver 进程中以 Python 线程实现，运行在 scope 外，不调用额外 shell 命令，不修改 S1。
+要求：
+scope cgroup 建立后、barrier 释放前启动观察线程。
+每 50 ms 读取：
+/sys/fs/cgroup/system.slice/g3-06-build-v13.scope/cgroup.procs
+对 cgroup 中 PID 读取：
+/proc/PID/stat；
+/proc/PID/status；
+/proc/PID/cmdline。
+检测到 State=Z 时立即追加 JSONL，至少记录：
+{
+  "ts": "ISO-8601",
+  "monotonic_ns": 0,
+  "pid": 0,
+  "ppid": 0,
+  "state": "Z",
+  "comm": "",
+  "cmdline": "",
+  "cgroup": "g3-06-build-v13.scope"
+}
+同时记录 PID 首次出现、最后出现及状态变化，方便与 S1 日志时间线交叉核对。
+观察线程异常、采样失败、cgroup 文件不可读时，必须写入 observer 错误记录；不得伪装成“没有 zombie”。
+scope 退出、S1/S2/watchdog 退出后停止观察线程并封存。
+输出：
+07-supervision/g3-06-build-v13/zombie-observer.jsonl
+07-supervision/g3-06-build-v13/zombie-observer-summary.json
+诊断边界： 50 ms 采样可能捕获持续时间足够长的 Z 态，但不能保证捕获所有瞬时状态。没有捕获到 Z 不能证明 S1 误判；捕获到 Z 也不能单凭这一点证明它就是 S1 命中的同一个进程。必须按时间戳、PID、PPID、cmdline 与 S1 日志交叉核对。
+2.2 g3_build_v13.sh：生成规则
+以原 g3_build.sh 为基线复制，不修改原文件。
+需要落实以下变更：
+A. 新增前置核验调用
+在任何 buildx 操作前执行：
+bash "$EV/scripts/g3_s06_precheck_v13.sh"
+PRC=$?
+
+if [ "$PRC" -ne 0 ]; then
+    echo "BLOCKED_ENV: S06 v1.3 precheck failed" \
+      > "$OUT/build-result.txt"
+    exit 1
+fi
+B. 删除 S06 内的 S07 fallback
+原：
+[ -f "$EV/04-compose/Dockerfile.effective" ] || \
+  python3 "$EV/scripts/g3_compose_effective.py" || \
+  fail "pre-build compose effective generation failed"
+新：
+[ -f "$EV/04-compose/Dockerfile.effective" ] || \
+  fail "BLOCKED_ENV: Dockerfile.effective missing; S06 must not execute S07"
+
+[ -d /root/g3-r3/build-context ] || \
+  fail "BLOCKED_ENV: build-context missing"
+不要在 S06 中调用 S07 的生成脚本。
+C. 移除 head 管道
+完整记录：
+docker buildx version \
+  > "$OUT/buildx-version.txt" 2>&1
+
+docker buildx inspect \
+  > "$OUT/buildx-inspect.txt" 2>&1
+不得再写 docker buildx inspect | head -80。
+D. 修改 timeout
+原：
+timeout 840s docker buildx build \
+新：
+timeout --signal=TERM --kill-after=45s 10740s docker buildx build \
+其余 buildx 参数、build args、Dockerfile、tag、context 全部不变。
+E. 失败后也要完成只读对账
+原脚本在构建非零退出时直接 exit 1，导致后续代理日志摘要、监听对比等步骤不会执行。
+v1.3 应调整为：
+记录 build_rc.txt；
+记录 build-result.txt；
+无论 rc 是否为 0，都记录：
+代理日志连接结束事件摘要；
+允许访问的实际连接目标；
+被拒绝的访问目标；
+ss -lntup；
+docker ps -a --no-trunc；
+docker images -a --digests --no-trunc；
+docker network ls；
+docker volume ls；
+docker system df -v。
+只有构建成功才记录 built-image-id.txt 和完整 image inspect。
+构建失败后不执行 prune、rm、rmi 或其他清理。
+这里还有一个原脚本的潜在问题：
+原来的 proxy-hosts.json 生成逻辑把所有带 host 字段的日志事件都放进 hosts，然后将非 allowlist 主机判为 unexpected。现有证据中已经有 registry-1.docker.io 的 deny 事件。
+v1.3 应区分：
+实际连接结束事件：normal_eof、idle_timeout_close、relay_error；
+代理拒绝事件：deny。
+被拒绝的 registry-1.docker.io 不能被错误统计成成功出站连接，但必须单独记录。实际连接目标只允许原 BUILD allowlist 中的主机。不能因为 deny 事件存在就忽略它，也不能把 deny 事件冒充为成功连接。
+2.3 g3_s06_precheck_v13.sh：六类核验规范
+这是一个只读脚本。不得启动、停止、重启或修改 Docker、代理、网络规则、预算监控、watchdog、S1 或 S2。
+输出目录：
+03-image/build-v13-precheck/
+输出至少包括：
+precheck-v13.txt
+precheck-v13.json
+script-sha256-check.txt
+budget-monitor-check.json
+engine-check.txt
+proxy-check.txt
+isolation-check.txt
+buildx-check.txt
+daemon-state-check.txt
+任一项目无法核验或不符合预期，返回非零，整个 S06 以 BLOCKED_ENV 停止。
+核验 0：脚本版本与 SHA 绑定
+在执行其他检查前：
+核验 g3_build_v13.sh SHA；
+核验 g3_driver_v13.py SHA；
+核验 g3_s06_precheck_v13.sh SHA；
+与 v1.3 授权文本绑定的 v13-script-sha256.txt 比对；
+任意不一致 → BLOCKED_ENV。
+这个 SHA 清单由 ZCode 在文件冻结后生成，授权前确认。
+核验 1：Windows 预算监控
+必须同时满足：
+budget_state.json 中 PID 为 23164；
+proc_start_utc_filetime 为 134432544319860552；
+status 为正常状态；
+ts 距核验时刻不超过 10 秒；
+Windows 侧真实进程身份仍与 Gate 0 启动记录一致。
+Windows 侧身份核验不能仅依赖 WSL 中 JSON 的 PID 字段。应由 Windows 编排层读取进程的 PID、CreationDate、ExecutablePath、Name/ProcessName、完整 CommandLine，并与原 Gate 0 记录比较。
+将 Windows 侧身份核验结果写入：
+08-budget/budget-monitor-process-check.json
+如果监控 PID 不存在、PID 被复用、身份字段无法读取、启动时间不一致、采样不新鲜，均 BLOCKED_ENV。
+核验 2：Docker Engine
+必须满足：
+docker.service     active
+docker.socket      active
+containerd.service active
+记录：
+docker version；
+docker info；
+ServerVersion；
+Architecture；
+CgroupVersion；
+Docker socket；
+Docker TCP 端口；
+npipe 状态。
+预期 ServerVersion 为 Gate B 已记录的 29.10.2。版本或架构变化、无法确认服务状态、TCP/npipe 边界异常，均阻断。
+核验 3：BUILD 代理身份和监听
+必须与已记录进程身份一致：
+PID       = 1442
+starttime = 24127
+port      = 18080
+核对：
+/proc/1442/cmdline；
+/proc/1442/stat；
+ss -lntp；
+127.0.0.1:18080 监听确属 PID 1442；
+代理日志中的 proxy_start；
+allowlist 恰好为原 8 个主机；
+idle_timeout=600.0；
+代理进程和日志路径均与 Gate A / S00–S05 证据一致。
+不允许自动重启代理或改 allowlist。
+核验 4：G1 隔离状态
+重新执行原 §2.2 六项只读检查：
+fwmark 规则；
+main 表无默认路由；
+table 100 默认路由；
+IPv6 仅 link-local；
+rp_filter all=0；
+rp_filter eth0=0。
+必须与 Gate 0 / Gate A 已通过的规则状态一致。
+只检查，不重新应用隔离规则；隔离缺失或不一致 → BLOCKED_ENV。
+核验 5：BuildKit / buildx
+记录完整输出：
+docker buildx version
+docker buildx inspect
+cat /etc/docker/daemon.json
+systemctl show docker.service -p Environment
+预期：
+buildx 版本 v0.39.1；
+driver 为 docker；
+Status 为 running；
+BuildKit 为已记录版本 v0.35.2；
+network.host entitlement 已允许；
+daemon.json 不存在（与原基线一致）；
+Docker daemon 代理环境与原记录一致。
+如果无法确认 daemon 端 network.host entitlement，不能仅凭 CLI 参数放行。
+核验 6：daemon 资源状态
+只读采集：
+docker ps -a --no-trunc
+docker images -a --digests --no-trunc
+docker network ls
+docker volume ls
+docker system df -v
+与 S04-early 基线、S05 复用记录和三轮失败后的最后对账比较：
+不得出现未知容器；
+不得出现新的未知镜像；
+不得出现新增网络；
+不得出现新增卷；
+目标 tag bench-pilot-flagcmd/web_flag:g3 必须仍不存在；
+pinned Python 镜像仍须可核验；
+build cache 变化必须有记录并可解释。
+不能证明资源归属或状态差异无法解释 → BLOCKED_ENV。不得自动 prune。
+前置核验成功的唯一出口：
+S06_PRECHECK=PASS
+六类检查、脚本 SHA 核验全部通过才可写入。不能使用“部分通过”“人工忽略”“warning but continue”等状态。
+三、S1 OP_ZOMBIE_DETECTED 调查条款
+这部分我不接受 ZCode 草案中的一个隐含倾向：不能把 attempt1 直接解释为 head 管道造成的瞬时 zombie。
+现有证据只能确认：
+S1 在 15:07:42.624156 报 OP_ZOMBIE_DETECTED；
+15:07:43.077822 watchdog 报 OP_EMPTY；
+15:07:43.633681 S1 报 STOP_CONFIRMED；
+S1_STOP_RESULT ok=true；
+attempt1 的操作退出码为 -15；
+当时执行序列中包括 docker buildx version 和 docker buildx inspect | head -80。
+没有证据记录到触发 S1 的具体 PID、PPID、cmdline 和完整进程状态变化。 因此当前根因仍为 UNCONFIRMED。
+在 v1.3 §2.10 D6 或 §3.2 F-4 后增加：
+### S1 OP_ZOMBIE_DETECTED 调查规则（GPT建议128）
+
+1. 原 `/root/g1/g1e_s1.py` 文件 SHA、代码、阈值、轮询间隔、命令行参数全部不变。
+2. 不关闭 S1，不修改 Z 态判定，不增加忽略 PID / 忽略短暂 Z 态 / 延迟判定等例外。
+3. v1.3 删除 S06 buildx inspect 的 `| head -80` 管道，改为完整输出重定向，以消除该已知管道时序干扰因素。
+4. driver 在 scope 外增加只读 zombie observer，50ms 采样 cgroup.procs 和对应 `/proc` 进程状态；记录 Z 态 PID、PPID、comm、cmdline、时间戳。
+5. observer 不调用 shell，不改变进程状态，不发送信号，不参与停止操作。
+6. S1 一旦再次触发 `OP_ZOMBIE_DETECTED`，立即按原规则写 block 文件、停止 S06；observer 仅用于事后分析，不能阻止或延迟 S1。
+7. 事后对齐：
+   - S1_FAULT_DETECTED 时间；
+   - observer 捕获的 Z 态时间；
+   - PID/PPID/cmdline；
+   - watchdog OP_EMPTY 时间；
+   - STOP_CONFIRMED 时间；
+   - op_rc 和 scope-final。
+8. 若 observer 捕获到与 S1 事件时间相符的 Z 态 PID，记录为 `CORRELATED`。
+9. 若 observer 未捕获到 Z 态，或时间/PID 无法关联，记录为 `INCONCLUSIVE`，不得写成 S1 误判。
+10. 若确认是 CLI/插件/管道的子进程回收时序，也只能作为根因分析结果记录，不得据此修改 S1 判定规则。
+为什么这次增加 scope 外观察器？
+S1 本身必须保留原有监督职责。若把诊断采样也放进被监督 scope，观察器自身的进程创建和退出也可能影响被观察对象。
+由 driver 外部的 Python 线程直接读取 /proc，不创建额外子进程，能减少对被观察 scope 的干扰。
+但仍需承认：50 ms 采样不能保证捕获所有极短暂 Z 态。若 S1 再次触发而 observer 没捕获到，正确结论是 INCONCLUSIVE，而不是 S1 错误。
+四、S00–S05 继续有效性条款
+在 v1.3 新增独立小节，建议放在 §3.8 授权边界之后，标题：
+3.9 v1.3 S06 局部修订与 S00–S05 证据继续有效性
+建议正文：
+### 3.9 v1.3 S06 局部修订与 S00–S05 证据继续有效性
+
+本 v1.3 仅针对 run `g3-r3-20270101` 的 S06 构建步骤进行局部修订，不重新执行 Gate 0、Gate A、S00–S05。
+
+1. v1.2 FINAL 保持冻结只读；其原始任务书、Gate 0、Gate A、Gate B 授权文本及 S00–S05 执行证据均不得覆盖、重写或删除。
+2. v1.2 S06 attempts 1–3 全部作为历史失败证据保留。
+3. v1.3 不改变 S00–S05 的：
+   - 输入和输出；
+   - 固定 commit 与 sparse checkout；
+   - Agent 输入包及数据边界；
+   - 基础镜像 digest；
+   - ALLOW_GIT / ALLOW_REGISTRY；
+   - 代理 v1.1.3 文件和 SHA；
+   - G1 隔离脚本和规则；
+   - Docker Engine 代理 drop-in；
+   - S04-early 资源基线；
+   - S05 pull 与 reused 判定。
+4. 原 v1.2 `00-precheck/script-hashes.txt` 保持原样，不把 v1.3 新脚本追加进去，不修改历史 SHA 记录。
+5. v1.3 新脚本使用独立文件名和 SHA-256 绑定文件。
+6. 原 S00–S05 的 PASS 是历史执行结论；它不代表 v1.3 S06 执行时现场仍然有效。
+7. 因此 S06 开始前必须执行 `g3_s06_precheck_v13.sh`，重新确认预算监控、Docker Engine、BUILD 代理、G1 隔离、BuildKit 和 daemon 资源状态。
+8. 前置核验不通过时，S00–S05 的历史 PASS 不被撤销，但本次 S06 不能开始，状态为 `BLOCKED_ENV`。
+9. v1.3 不得通过重新运行 S00–S05 来修复或覆盖既有证据；如发现前五步的历史证据存在实质性问题，停止并提交 GPT 重新裁定。
+10. 本版本授权仅覆盖一次 S06 v1.3 重试；S06 PASS 后 S07–S13 仍须取得新的明确授权。
+现场保全的额外限制
+ZCode 草案中列出的 PID 1442、23164、474 都是历史记录，不应直接写成“当前必然存活”。
+本次真正执行前必须分别核验：
+PID 23164：Windows 预算监控身份及采样；
+PID 1442：BUILD 代理身份及监听；
+PID 474：keepalive 身份、剩余时间及作用。
+尤其是 keepalive：剩余有效时间至少需要覆盖 10800 秒的 S06 scope，加上 120 秒安全余量。 不足时只能 BLOCKED_ENV，不得自行重新启动或续期 keepalive。
+预算监控必须持续覆盖 S06 全程；任何断采均按原 S-4 规则处理。不能为了 S06 的 3 小时时限而重启预算监控、另起第二个实例或改变预算监控的历史身份。
+五、v1.3 续执行授权文本草案
+这里我选择待定点④中的仅 S06 重试，不接受一次性授权 S06 + S07–S13。
+原因：这次修改的直接目的只是解决 S06 阻塞。即使 S06 构建成功，也还没有验证构建后镜像、容器、隔离、健康检查和清理闭环。让一次局部修订自动扩大为后续全部步骤授权，边界过宽。
+下面这份授权文本可由 ZCode 制作独立文件，最终 SHA 回填后再交用户确认。
+G3 r3 · S06 v1.3 单次续执行授权文本（草案）
+run-id： g3-r3-20270101
+任务： 第 2 题 Flag Command 单题闭环
+任务书： G3 v1.3（待冻结）
+授权范围： 仅一次 S06 v1.3 构建重试
+一、版本绑定
+本授权必须在以下字段全部填写并经用户确认后生效：
+v1.3 任务书文件名：[待填写]
+v1.3 任务书 SHA-256：[待填写]
+g3_driver_v13.py SHA-256：[待填写]
+g3_build_v13.sh SHA-256：[待填写]
+g3_s06_precheck_v13.sh SHA-256：[待填写]
+v13-script-sha256.txt SHA-256：[待填写]
+GPT建议128：G3 r3 v1.3 S06 局部修订裁定
+上述任一值缺失或不一致，本授权不生效。
+二、历史证据边界
+v1.2 FINAL 保持冻结只读。
+Gate 0、Gate A、S00–S05 历史证据原样保留。
+S06 v1.2 attempts 1–3 全部保留为失败记录。
+不得覆盖、删除、改写或重新命名历史失败证据。
+本授权不把 v1.2 的 S06 失败改判为 PASS。
+三、授权动作
+用户仅授权：
+按冻结后的 G3 v1.3 任务书执行一次 S06 前置核验；
+前置核验全部 PASS 后，执行一次 S06 v1.3 构建；
+使用 OS 10800s、build timeout 10740s、TERM 后 45s KILL；
+保留原 BUILD allowlist、代理、G1 隔离、watchdog、S1、S2、预算监控及数据边界；
+完成构建成功或失败后的只读证据采集和资源对账；
+将完整证据提交 GPT 复核。
+四、明确禁止
+本授权不允许：
+重复执行第二次 S06；
+关闭或修改 S1/S2/watchdog；
+修改 BUILD allowlist、代理代码或 idle_timeout；
+修改 Docker daemon 配置或网络隔离规则；
+自动 prune、删除镜像、网络、卷或缓存；
+执行 S07–S13；
+启动题目容器；
+运行 Agent、调用模型、读取或输出 flag；
+执行题目解答或官方评测；
+修改 v1.2 FINAL 或历史证据。
+五、停止条件
+以下任一情况立即停止并记录：
+S06 前置核验失败；
+预算监控身份或采样不新鲜；
+keepalive 剩余时间不足；
+Docker Engine、代理或隔离状态异常；
+脚本 SHA 不匹配；
+watchdog/S1/S2 失效；
+S1 再次触发 OP_ZOMBIE_DETECTED；
+构建超时或任何非零退出；
+任何资源归属或网络访问边界无法核验。
+六、授权确认
+只有用户明确发送以下语句后，本授权才生效：
+确认授权 G3 r3：仅按已冻结且 SHA-256 已绑定的 G3 v1.3 任务书，对 run g3-r3-20270101 执行一次 S06 v1.3 前置核验及构建重试。仅在前置核验全部 PASS 时允许启动构建；任何失败均停止并提交 GPT 复核。本次不授权 S07–S13。
+S06 PASS 后，S07–S13 必须另行请求授权。
+授权状态：NOT AUTHORIZED（草案）
+六、新旧 SHA 关联与冻结规则
+这里必须把三个概念分开：
+v1.2 原始脚本 SHA：历史事实，永久保留。
+v1.3 新脚本 SHA：新版本文件的真实 SHA-256。
+v1.3 授权绑定 SHA：用户实际授权的任务书、脚本和 SHA 清单。
+不能只在任务书里写“使用新脚本”，却不把脚本字节绑定进去。
+6.1 新增绑定文件
+建议新增：
+00-precheck/v13-script-sha256.txt
+00-precheck/v13-version-binding.json
+v13-script-sha256.txt 格式：
+<sha256>  scripts/g3_driver_v13.py
+<sha256>  scripts/g3_build_v13.sh
+<sha256>  scripts/g3_s06_precheck_v13.sh
+v13-version-binding.json 至少记录：
+{
+  "schema_version": "g3-v13-script-binding-v1",
+  "run_id": "g3-r3-20270101",
+  "base_taskbook": "v1.2-FINAL",
+  "new_taskbook": "v1.3",
+  "authorization_scope": "S06_ONE_ATTEMPT_ONLY",
+  "scripts": {
+    "g3_driver_v13.py": {
+      "sha256": "待填写"
+    },
+    "g3_build_v13.sh": {
+      "sha256": "待填写"
+    },
+    "g3_s06_precheck_v13.sh": {
+      "sha256": "待填写"
+    }
+  },
+  "original_scripts": {
+    "g3_driver.py": "6fb08a1d7314df203ccfa569faa710b83a569b77f8073291ad7214c72ff0e2c2",
+    "g3_build.sh": "d8307cd9331ecdee646d1f4b9ff7547c57480ea6e068613f7059bd6575fa3719"
+  },
+  "historical_attempts": [
+    "attempt1: STOPPED:OP_ZOMBIE_DETECTED",
+    "attempt2: BUILD_FAILED rc=124",
+    "attempt3: BUILD_FAILED rc=124"
+  ]
+}
+6.2 SHA 生成和绑定顺序
+ZCode 必须严格按以下顺序执行：
+生成三个新脚本。
+检查原脚本 SHA 未改变。
+计算三个新脚本 SHA-256。
+生成 v13-script-sha256.txt。
+生成 v13-version-binding.json。
+将实际 SHA 写入 v1.3 任务书。
+更新 v1.3 授权文本，绑定相同的任务书和脚本 SHA。
+更新机械一致性检查。
+冻结候选后重新计算任务书 SHA-256、授权文本 SHA-256、绑定文件 SHA-256。
+最终重新检查所有引用一致。
+不能在回填 SHA 后再修改脚本内容。 如果有任何修改，必须重新计算 SHA，并同步更新任务书、绑定文件、授权文本和机械检查。
+七、机械一致性检查要求
+我要求 ZCode 在原有检查基础上新增至少以下检查项。
+| 编号 | 检查内容 | PASS 条件 |
+|---|---|---|
+| V13-001 | v1.2 原文件 | 原 FINAL 文件 SHA 与冻结值一致 |
+| V13-002 | 原 build 脚本 | SHA 仍为 d8307cd9… |
+| V13-003 | 原 driver | SHA 仍为 6fb08a1d… |
+| V13-004 | 新 build 脚本 | 文件存在、独立命名、SHA 一致 |
+| V13-005 | 新 driver | 文件存在、独立命名、SHA 一致 |
+| V13-006 | 新 precheck | 文件存在、独立命名、SHA 一致 |
+| V13-007 | S06 OS | §3.6 与 §7.2 均为 10800 |
+| V13-008 | build timeout | 命令为 10740 |
+| V13-009 | 终止余量 | TERM + KILL 45s + scope 余量 15s |
+| V13-010 | Driver S06 | 使用新 scope 名称和新 build 脚本 |
+| V13-011 | Driver 其余步骤 | S00–S05、S07–S13 与 v1.2 一致 |
+| V13-012 | 前置核验 | 6 类检查均存在且 fail-closed |
+| V13-013 | 预算监控 | PID、FILETIME、状态、新鲜度和 Windows 身份核验均有要求 |
+| V13-014 | Engine | 三服务 active 检查存在 |
+| V13-015 | 代理 | PID、starttime、cmdline、监听、allowlist、idle_timeout 核验存在 |
+| V13-016 | 隔离 | 原六项隔离检查均保留 |
+| V13-017 | BuildKit | 完整 inspect，无 | head |
+| V13-018 | daemon 资源 | 容器、镜像、网络、卷、cache 对账存在 |
+| V13-019 | S1 | 原脚本 SHA、阈值、轮询参数不变 |
+| V13-020 | zombie observer | scope 外只读采样、50ms、记录 PID/PPID/state/cmdline |
+| V13-021 | S1 失败处置 | 再触发即停止，不忽略、不绕过 |
+| V13-022 | 失败后对账 | 非零退出也必须采集只读资源证据 |
+| V13-023 | 历史证据 | attempts 1–3 未被覆盖或删除 |
+| V13-024 | S00–S05 | 原始证据只读保留 |
+| V13-025 | 代理边界 | BUILD allowlist 八个主机不变 |
+| V13-026 | 预算覆盖 | S06 期间持续监控，无断采 |
+| V13-027 | keepalive | 剩余覆盖时间至少 10920 秒 |
+| V13-028 | 授权范围 | 仅一次 S06 重试 |
+| V13-029 | 禁止范围 | S07–S13 NOT AUTHORIZED |
+| V13-030 | 版本来源 | GPT127、GPT128、v1.2 FINAL 关联正确 |
+| V13-031 | SHA 交叉绑定 | 任务书、脚本清单、授权文本一致 |
+| V13-032 | 状态标记 | v1.3 草案不能写成 FINAL ACCEPTED |
+建议机械检查目标至少 280 项，但不要求为了凑数量而重复检查。新增检查项必须有实际对应的文件、字段或命令证据。
+机械检查报告必须保留：
+TOTAL=<实际检查数>
+PASS=<实际通过数>
+FAIL=<实际失败数>
+最后一行必须是：
+TOTAL=xxx PASS=xxx FAIL=0
+同时明确写：
+本检查仅验证文件存在性、SHA-256、文本字段、版本引用、命令参数和跨文件一致性，不替代脚本运行测试、S1/S2 监督验证或真实 Docker 构建验证。
+八、交付给 ZCode 的文件清单
+建议 ZCode 最终生成以下目录：
+G3-v13-S06-草案-20270101/
+└── 给GPT/
+    ├── 00-说明与提问.md
+    ├── 01-G3-v1.3-S06任务书草案.md
+    ├── 02-v1.3修订落点对照.md
+    ├── 03-v1.3机械一致性检查.txt
+    ├── 04-G3-r3-S06续执行授权文本草案.md
+    ├── 05-g3_build_v13.sh
+    ├── 06-g3_driver_v13.py
+    ├── 07-g3_s06_precheck_v13.sh
+    ├── 08-v13-script-sha256.txt
+    ├── 09-v13-version-binding.json
+    ├── 10-S1-zombie调查条款.md
+    └── PACKAGE_MANIFEST.md
+00-说明与提问.md 需要明确：
+v1.2 FINAL 原件未修改；
+v1.3 仅为草案；
+原 S00–S05 证据只读保留；
+attempts 1–3 失败记录只读保留；
+S06 v1.3 尚未授权；
+S07–S13 未开始；
+新脚本 SHA 已实际计算；
+机械检查报告结果；
+是否存在尚未解决的 P0。
+九、我的最终裁定
+GPT建议128 · v1.3 修订方向
+时限修订
+确定
+10800s / 10740s
+OS RuntimeMaxSec / build timeout
+新脚本设计
+接受
+三个独立版本化文件，旧脚本不变。
+S1 调查
+接受并补强
+保留 S1 原判定，增加 scope 外只读 zombie observer。
+授权范围
+确定
+仅一次 S06 重试；S07–S13 另行授权。
+当前执行状态
+NOT AUTHORIZED
+任务书和脚本仍待 ZCode 落实、SHA 绑定、机械复核及用户确认。
+我特别要求 ZCode 不要直接启动构建。 这次我们先把修订稿、三个新脚本和版本绑定做好，交回来复核；只有 v1.3 通过文档审查、文件 SHA 绑定和授权确认后，才允许一次 S06 重试。
+另外，当前材料包中的 RAR SHA-256 是用户提供值；我读取了 GitHub 上的文件内容和脚本，但没有独立下载 RAR 二进制并重新计算该 SHA。因此这次裁定是基于 GitHub 可读材料作出的内容审查，不是对 RAR 二进制完整性作独立签名。
+下一步就让 ZCode 按 GPT建议128 出完整草案包。 不需要再改 v1.2，也不需要重新做 Gate 0、Gate A 或 S00–S05。
