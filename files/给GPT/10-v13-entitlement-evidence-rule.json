@@ -1,0 +1,42 @@
+{
+  "schema_version": "g3-v13-entitlement-evidence-rule-v2",
+  "purpose": "P0-2 (GPT建议129) + ruling GPT建议130 ①: precheck 核验5b must prove, before any build and from read-only evidence, that the daemon side allows network.host. R-A none_required REJECTED; R-D adopted: without readable daemon-side proof the verdict is BLOCKED_ENV. Enabling entitlement needs a separate plan + change authorization (not part of v1.3).",
+  "run_id": "g3-r3-20270101",
+  "mode": "gpt_other",
+  "blocked_unproven": true,
+  "current_env_verdict": "BLOCKED_ENV",
+  "ruling_gpt130": {
+    "R-A_none_required": "REJECTED - 'no override config => default allowed' conflicts with the documented default-deny semantics of insecure entitlements; worker.network: host describes the BuildKit worker network mode, not a daemon grant",
+    "R-B_dockerd_flag": "REJECTED as current proof rule - the documented flag is a BuildKit daemon startup parameter; do not equate it with a dockerd parameter without proof (and `dockerd --help` on this host shows no entitlement flag at all)",
+    "R-C_buildkitd_toml": "conditionally usable - only if the actually running daemon is proven to read that config; not present in the current environment",
+    "R-D": "ADOPTED - when daemon-side allowance cannot be proven, stay BLOCKED_ENV; no build, no daemon modification",
+    "requirements": ["rule file mode = gpt_other (or equivalent BLOCKED_UNPROVEN)", "precheck entitlement verdict must fail closed in the current environment", "keep the read-only evidence incl. the basis on which R-A failed", "do not modify daemon config / create a builder / change the BuildKit driver just to make precheck pass", "enabling entitlement later = separate plan + change authorization"]
+  },
+  "environment_facts_readonly_2027-01-01": {
+    "docker_version": "Docker version 29.10.2, build d47b472",
+    "dockerd_cmdline": "/usr/bin/dockerd -H fd:// --containerd=/run/containerd/containerd.sock",
+    "dockerd_ExecStart_systemd": "argv[]=/usr/bin/dockerd -H fd:// --containerd=/run/containerd/containerd.sock (start 2027-01-01 15:06:43 CST)",
+    "dockerd_help_entitlement_flags": "NONE (only --allow-direct-routing / --experimental / --feature / --insecure-registry match 'allow|insecure|entitle|feature')",
+    "dockerd_binary_strings": "'*network.host' constant present; no 'allow-insecure-entitlement' / 'InsecureEntitlement' strings",
+    "docker_service_dropins": ["/etc/systemd/system/docker.service.d/10-g3-proxy.conf (proxy env only; 150 B)"],
+    "daemon_json": "ABSENT (/etc/docker/daemon.json does not exist)",
+    "buildkitd_toml": "ABSENT (/etc/buildkit/ does not exist; docker driver = moby built-in BuildKit, no standalone buildkitd config)",
+    "allow_insecure_entitlement_flag": "ABSENT in dockerd cmdline/ExecStart",
+    "buildx": "only builder 'default' / Driver docker / Status running / BuildKit v0.35.2 / worker.network host; `buildx create --help` offers --buildkitd-config / --buildkitd-flags / --driver / --driver-opt (docker-container driver)",
+    "docker_info_security_options": ["name=seccomp,profile=builtin", "name=cgroupns"],
+    "probe_evidence": "00-precheck/gateB-pre-s00/entitlement-capability-probe-20270101T181129/probe.txt (_gateB-helper/wsl_entitlement_probe.sh, read-only)"
+  },
+  "evidence_boundary": "For the docker driver in Docker 29.10.2 there is no readable daemon-side configuration that grants network.host: no dockerd flag, no daemon.json key found, no buildkitd config. The documented configuration path (Docker docs: `docker buildx create --buildkitd-flags '--allow-insecure-entitlement network.host'`) applies to the docker-container driver, which does not exist here. Therefore the current environment cannot produce an acceptable pre-build proof -> R-D -> BLOCKED_ENV.",
+  "historical_runtime_facts_not_usable_as_precheck_proof": {
+    "note": "In the old run g3-20261231 attempts 2-5 and this run's attempts 2-3, `docker buildx build --network=host --allow network.host` was accepted by BuildKit and RUN apk add executed (0 entitlement-refusal lines in build logs). GPT129/130 do not accept runtime facts as pre-build proof; recorded here only as history."
+  },
+  "candidate_rules": [
+    {"id": "R-A", "mode": "none_required", "status": "REJECTED (GPT130)", "meaning": "docker driver + distro-default dockerd with no override config => default allowed"},
+    {"id": "R-B", "mode": "dockerd_flag", "status": "REJECTED as current proof rule (GPT130); flag does not exist on this dockerd", "meaning": "require an explicit dockerd startup flag"},
+    {"id": "R-C", "mode": "buildkitd_config", "status": "conditionally usable; not satisfied here", "meaning": "require the running daemon's buildkitd config to contain insecure-entitlements network.host"},
+    {"id": "R-C2", "mode": "buildx_builder_flags", "status": "possible only with a docker-container driver builder created via --buildkitd-flags (needs separate plan + authorization: new builder, moby/buildkit image pull over the slow link, driver change)", "meaning": "`docker buildx inspect` reports the daemon flag for the builder"},
+    {"id": "R-D", "mode": "gpt_other", "status": "ADOPTED (GPT130)", "meaning": "cannot prove -> BLOCKED_ENV; enabling requires a separate plan + change authorization"}
+  ],
+  "precheck_behavior": "mode gpt_other|blocked_unproven|none_required|unknown|missing -> ENT=0 -> 核验5b FAIL -> BLOCKED_ENV (stable). Positive-proof modes: dockerd_execstart / buildkitd_config / buildx_builder_flags (match string required).",
+  "status": "GPT130_R_D_BLOCKED_ENV - rule file mode set per GPT建议130 ①; precheck fails closed in the current environment"
+}
