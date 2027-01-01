@@ -1,0 +1,219 @@
+sandbox=/tmp/v13-precheck-dryrun-20270101T203257
+-- src sha --
+7ce82e2f7aa918cd23504e3eb0b912b7084c7e84daba5553cc3eac7f50891d87  /mnt/d/desk-top/NVIDIA DGX Spark黑客松/ic27-tmp/g3-r3-20270101/scripts/g3_s06_precheck_v13.sh
+-- sandbox copy sha (differs only by OUT line) --
+c96c949f05967daba36cf99cc8b55592125faf83f67e4daf88dbb1b2dd4244f0  /tmp/v13-precheck-dryrun-20270101T203257/pc.sh
+7c7
+< OUT="$EV/03-image/build-v13-precheck"; mkdir -p "$OUT"
+---
+> OUT="/tmp/v13-precheck-dryrun-20270101T203257/out"; mkdir -p "$OUT"
+-- EV 03-image listing before --
+budget-estimate
+build-attempt1
+build-attempt2
+build-attempt3
+digest
+engine-start
+image-inspect
+pull
+2027-01-01T20:32:57+08:00
+PASS  核验0 新脚本 SHA 与 v13-script-sha256.txt 一致
+PASS  核验0 原脚本 SHA 不变（driver 6fb08a1d… / build d8307cd9…）
+{"ok": false, "checks": {"state_pid_is_23164": true, "state_filetime": true, "state_status_ok": true, "state_ts_fresh_0_to_10": true, "state_mtime_fresh_0_to_10": true, "windows_identity_file_fresh_le_300s": false, "win_ok_true": false, "win_matches_gate0_record": false}, "age": 3.196}
+FAIL  核验1 预算监控身份或新鲜度无法确认（见 budget-monitor-check.json）
+PASS  核验2 Docker Engine active×3 / ServerVersion 29.10.2 / 无 TCP
+PASS  核验3 BUILD 代理 pid 1442 / starttime 24127 / 脚本 SHA de4e6357… / 精确绑定 127.0.0.1:18080 且无其他 18080 监听 / proxy_start allow 恰 8 主机 / idle 600.0
+PASS  核验4 G1 隔离六项一致（只读：脚本 SHA / rule 100 / main 无默认 / table 100 / IPv6 link-local / rp_filter 00）
+PASS  核验5a buildx v0.39.1 / driver docker / running / BuildKit v0.35.2 / worker network host / daemon 代理环境
+FAIL  核验5b daemon 端 network.host entitlement 未证明（R-D/gpt_other: no readable daemon-side proof -> BLOCKED_ENV by ruling (GPT建议130)）→ BLOCKED_ENV（不得以构建作探测；启用需另行方案+变更授权）
+{"ok": true, "checks": {"networks_identical_id_name_driver_scope": true, "image_ids_equal_baseline": true, "pinned_repo_digest_present": true, "no_containers": true, "no_volumes": true, "target_tag_absent": true, "build_cache_recorded": true, "build_cache_unchanged_or_explained": true}, "cache": [20780000, 20780000]}
+PASS  核验6 daemon 资源身份对账：网络 ID/名/驱动/作用域==S04 基线；镜像 ID==基线且 RepoDigest 含 pinned；无容器/卷；目标 tag 不存在；build cache 基线==当前
+PASS  keepalive v1.3 PID 4476 身份联合核验（cmdline=='g3-r3-keepalive-v13-20270101 21600'/state≠Z/starttime ticks==1121920/PPID==4454 或重挂 1/唯一实例）且剩余 ≥ 10920 s
+FAIL  核验4b WSL 发行版状态无法读取（wsl.exe -l -v 不可用）→ BLOCKED_ENV
+S06_PRECHECK=BLOCKED_ENV
+PC_RC=1
+2027-01-01T20:33:00+08:00
+=== files ===
+total 76
+drwxr-xr-x 2 root root 4096 Jan  1 20:33 .
+drwxr-xr-x 3 root root 4096 Jan  1 20:32 ..
+-rw-r--r-- 1 root root  611 Jan  1 20:32 budget-monitor-check.json
+-rw-r--r-- 1 root root 3032 Jan  1 20:32 buildx-check.txt
+-rw-r--r-- 1 root root 1099 Jan  1 20:33 daemon-df.txt
+-rw-r--r-- 1 root root  382 Jan  1 20:32 daemon-images.txt
+-rw-r--r-- 1 root root  372 Jan  1 20:32 daemon-networks.txt
+-rw-r--r-- 1 root root   71 Jan  1 20:32 daemon-ps.txt
+-rw-r--r-- 1 root root 1138 Jan  1 20:33 daemon-reconcile.json
+-rw-r--r-- 1 root root 1908 Jan  1 20:33 daemon-state-check.txt
+-rw-r--r-- 1 root root   22 Jan  1 20:32 daemon-volumes.txt
+-rw-r--r-- 1 root root 1131 Jan  1 20:32 engine-check.txt
+-rw-r--r-- 1 root root 1443 Jan  1 20:32 isolation-check.txt
+-rw-r--r-- 1 root root 1090 Jan  1 20:33 keepalive-check.txt
+-rw-r--r-- 1 root root  545 Jan  1 20:33 precheck-v13.json
+-rw-r--r-- 1 root root 1571 Jan  1 20:33 precheck-v13.txt
+-rw-r--r-- 1 root root 1101 Jan  1 20:32 proxy-check.txt
+-rw-r--r-- 1 root root 1324 Jan  1 20:32 script-sha256-check.txt
+-rw-r--r-- 1 root root   21 Jan  1 20:33 wsl-distro-states.txt
+=== precheck-v13.txt ===
+== G3 S06 v1.3 precheck (read-only; v1.3 rev2 per GPT建议129) ==
+2027-01-01T20:32:57+08:00
+PASS  核验0 新脚本 SHA 与 v13-script-sha256.txt 一致
+PASS  核验0 原脚本 SHA 不变（driver 6fb08a1d… / build d8307cd9…）
+FAIL  核验1 预算监控身份或新鲜度无法确认（见 budget-monitor-check.json）
+PASS  核验2 Docker Engine active×3 / ServerVersion 29.10.2 / 无 TCP
+PASS  核验3 BUILD 代理 pid 1442 / starttime 24127 / 脚本 SHA de4e6357… / 精确绑定 127.0.0.1:18080 且无其他 18080 监听 / proxy_start allow 恰 8 主机 / idle 600.0
+PASS  核验4 G1 隔离六项一致（只读：脚本 SHA / rule 100 / main 无默认 / table 100 / IPv6 link-local / rp_filter 00）
+PASS  核验5a buildx v0.39.1 / driver docker / running / BuildKit v0.35.2 / worker network host / daemon 代理环境
+FAIL  核验5b daemon 端 network.host entitlement 未证明（R-D/gpt_other: no readable daemon-side proof -> BLOCKED_ENV by ruling (GPT建议130)）→ BLOCKED_ENV（不得以构建作探测；启用需另行方案+变更授权）
+PASS  核验6 daemon 资源身份对账：网络 ID/名/驱动/作用域==S04 基线；镜像 ID==基线且 RepoDigest 含 pinned；无容器/卷；目标 tag 不存在；build cache 基线==当前
+PASS  keepalive v1.3 PID 4476 身份联合核验（cmdline=='g3-r3-keepalive-v13-20270101 21600'/state≠Z/starttime ticks==1121920/PPID==4454 或重挂 1/唯一实例）且剩余 ≥ 10920 s
+FAIL  核验4b WSL 发行版状态无法读取（wsl.exe -l -v 不可用）→ BLOCKED_ENV
+S06_PRECHECK=BLOCKED_ENV
+=== precheck-v13.json ===
+{
+  "ts": "2027-01-01T20:33:00+0800",
+  "pass_count": 8,
+  "fail_count": 3,
+  "fails": [
+    "核验1 预算监控身份或新鲜度无法确认（见 budget-monitor-check.json）",
+    "核验5b daemon 端 network.host entitlement 未证明（R-D/gpt_other: no readable daemon-side proof -> BLOCKED_ENV by ruling (GPT建议130)）→ BLOCKED_ENV（不得以构建作探测；启用需另行方案+变更授权）",
+    "核验4b WSL 发行版状态无法读取（wsl.exe -l -v 不可用）→ BLOCKED_ENV"
+  ],
+  "S06_PRECHECK": "BLOCKED_ENV"
+}
+=== keepalive-check.txt ===
+== keepalive v1.3 (identity-based; GPT建议130 ② approved once) ==
+2027-01-01T20:33:00+08:00
+-- expected: pid=4476 cmdline='g3-r3-keepalive-v13-20270101 21600' starttime_ticks=1121920 ppid=4454 (/init of launching wsl.exe session; 1 after reparent) start 2027-01-01T18:10:33+08:00 expires 2027-01-02T00:10:33+08:00 --
+-- /proc/4476/stat (state ppid starttime) --
+state=S ppid=4454 starttime=1121920
+-- /proc/4476/cmdline --
+g3-r3-keepalive-v13-20270101 21600 
+-- /proc/4476/status (Name/PPid/State) --
+Name:	sleep
+State:	S (sleeping)
+PPid:	4454
+-- parent cmdline --
+/init 
+-- processes with the tag (must be exactly 1) --
+   4476    4454 Fri Jan  1 19:21:10 2027    4309 g3-r3-keepalive-v13-20270101 21600
+-- historical keepalive 474 (informational) --
+    PID    PPID                  STARTED ELAPSED COMMAND
+keepalive_pid=4476 state=S ppid=4454 ppid_ok=1 cmd='g3-r3-keepalive-v13-20270101 21600' cmd_ok=1 starttime_ticks=1121920 expected=1121920 starttime_ok=1 tagged_count=1 single_instance=1 start_wall=2027-01-01T19:21:11 elapsed_s=4309 remain_s=17291 need_s=10920
+KA_IDENTITY=PASS
+=== proxy-check.txt ===
+== 核验3 BUILD proxy ==
+2027-01-01T20:32:57+08:00
+-- expected --
+pid=1442 starttime=24127 bind=127.0.0.1 port=18080
+-- /proc stat starttime --
+starttime=24127
+-- cmdline --
+python3 /root/g3/g3_allowlist_proxy.py --port 18080 --allow httpbin.org,download.docker.com,archive.ubuntu.com,security.ubuntu.com,dl-cdn.alpinelinux.org,cdn.alpinelinux.org,pypi.org,files.pythonhosted.org --log /mnt/d/desk-top/NVIDIA DGX Spark黑客松/ic27-tmp/g3-r3-20270101/01-network/allowlist-build/proxy.log 
+-- ss -lntp 18080 (raw) --
+LISTEN 0      5           127.0.0.1:18080      0.0.0.0:*    users:(("python3",pid=1442,fd=3))        
+-- proxy.log proxy_start --
+{"ts": "2027-01-01T15:07:35.372464+08:00", "event": "proxy_start", "port": 18080, "allow": ["archive.ubuntu.com", "cdn.alpinelinux.org", "dl-cdn.alpinelinux.org", "download.docker.com", "files.pythonhosted.org", "httpbin.org", "pypi.org", "security.ubuntu.com"], "idle_timeout": 600.0}
+-- proxy script sha256 -- de4e6357b9156508c425c01f9cb585f5975de6fd69fea5787690ab462b5481ae (expected de4e6357b9156508c425c01f9cb585f5975de6fd69fea5787690ab462b5481ae)
+=== buildx-check.txt (tail 6) ===
+-- buildx entitlement flags in cmdline/ExecStart --
+NO_ALLOW_INSECURE_ENTITLEMENT_FLAG
+-- buildkitd.toml present? --
+ls: cannot access '/etc/buildkit/buildkitd.toml': No such file or directory
+ls: cannot access '/etc/buildkitd.toml': No such file or directory
+entitlement_rule=gpt_other match= result=0 why=R-D/gpt_other: no readable daemon-side proof -> BLOCKED_ENV by ruling (GPT建议130)
+=== budget-monitor-check.json ===
+{
+  "checks": {
+    "state_pid_is_23164": true,
+    "state_filetime": true,
+    "state_status_ok": true,
+    "state_ts_fresh_0_to_10": true,
+    "state_mtime_fresh_0_to_10": true,
+    "windows_identity_file_fresh_le_300s": false,
+    "win_ok_true": false,
+    "win_matches_gate0_record": false
+  },
+  "state": {
+    "ts": "2027-01-01T20:32:54.034820+08:00",
+    "pid": 23164,
+    "proc_start_utc_filetime": 134432544319860552,
+    "sample_index": 4289,
+    "status": "OK",
+    "total_allocation_bytes": 3573741384,
+    "files_count": 12
+  },
+  "state_age_s": 3.196,
+  "state_mtime_age_s": 3.196,
+  "ok": false
+}=== daemon-reconcile.json ===
+{
+  "checks": {
+    "networks_identical_id_name_driver_scope": true,
+    "image_ids_equal_baseline": true,
+    "pinned_repo_digest_present": true,
+    "no_containers": true,
+    "no_volumes": true,
+    "target_tag_absent": true,
+    "build_cache_recorded": true,
+    "build_cache_unchanged_or_explained": true
+  },
+  "baseline_networks": [
+    [
+      "4176fd45e0b6",
+      "host",
+      "host",
+      "local"
+    ],
+    [
+      "467d96f082d5",
+      "bridge",
+      "bridge",
+      "local"
+    ],
+    [
+      "95a58b964086",
+      "none",
+      "null",
+      "local"
+    ]
+  ],
+  "current_networks": [
+    [
+      "4176fd45e0b6",
+      "host",
+      "host",
+      "local"
+    ],
+    [
+      "467d96f082d5",
+      "bridge",
+      "bridge",
+      "local"
+    ],
+    [
+      "95a58b964086",
+      "none",
+      "null",
+      "local"
+    ]
+  ],
+  "baseline_image_ids": [
+    "7daf79ce858583aa9d034191ef659bb8389b0a6e0782515dd4e91604360de332"
+  ],
+  "current_image_ids": [
+    "7daf79ce858583aa9d034191ef659bb8389b0a6e0782515dd4e91604360de332"
+  ],
+  "build_cache_bytes_baseline": 20780000,
+  "build_cache_bytes_now": 20780000,
+  "ok": true
+-- EV 03-image listing after (must be unchanged) --
+budget-estimate
+build-attempt1
+build-attempt2
+build-attempt3
+digest
+engine-start
+image-inspect
+pull
+SANDBOX=/tmp/v13-precheck-dryrun-20270101T203257
