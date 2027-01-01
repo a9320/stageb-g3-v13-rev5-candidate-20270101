@@ -1,0 +1,199 @@
+# 事件 C 隔离恢复 · 证据汇总（isolation-recovery-event-C；GPT建议132 §二 独立一次性授权；2027-01-01 20:30:51）
+# 注：另有两次执行前中止（20:29:33 / 20:30:31，ABORT_DISTRO_STATE，未执行脚本、不消耗授权；目录保留为历史）
+
+
+########## Windows 侧前置 wsl.exe -l -v（20:30:51 采集，age 0 s） ##########
+  NAME                      STATE           VERSION
+* Ubuntu-24.04              Stopped         2
+  docker-desktop            Stopped         2
+  bench-pilot-disposable    Running         2
+
+########## 执行输出（_gateB-helper/wsl_isolation_recovery_eventC.sh） ##########
+dbg var=[/mnt/d/desk-top/NVIDIA DGX Spark黑客松/ic27-tmp/g3-r3-20270101/_gateB-helper/isolation-recovery-eventC-preconditions-20270101b.txt]
+== isolation recovery EVENT C (GPT建议132 §二; independent one-time authorization) ==
+2027-01-01T20:30:51+08:00
+out=/mnt/d/desk-top/NVIDIA DGX Spark黑客松/ic27-tmp/g3-r3-20270101/00-precheck/gateB-pre-s00/isolation-recovery-eventC-20270101T203051
+-- host/distro --
+LAPTOP-7UVF08QB
+PRETTY_NAME="Ubuntu 24.04 LTS"
+ 20:30:51 up  4:16,  1 user,  load average: 0.00, 0.00, 0.00
+         system boot  2027-01-01 15:03
+-- preconditions: wsl.exe -l -v --
+(source: Windows-side wsl.exe -l -v captured by caller: /mnt/d/desk-top/NVIDIA DGX Spark黑客松/ic27-tmp/g3-r3-20270101/_gateB-helper/isolation-recovery-eventC-preconditions-20270101b.txt ; age=0s at 2027-01-01T20:30:51+08:00)
+  NAME                      STATE           VERSION
+* Ubuntu-24.04              Stopped         2
+  docker-desktop            Stopped         2
+  bench-pilot-disposable    Running         2
+script_sha=63eac81fe33e59e48a44d4b6318081b828aecccf04263e533b94f7bd99e9dcaa
+expected   =63eac81fe33e59e48a44d4b6318081b828aecccf04263e533b94f7bd99e9dcaa
+== EXECUTE once (GPT建议132 §二): bash /root/g2/g1c_apply_isolation.sh ==
+isolation_applied GW=172.18.16.1 DEV=eth0
+apply_rc=0
+-- post read-only re-verification --
+six_items=1 reasons:none
+-- post: SO_MARK 0x1 allowlist connectivity (bypasses proxy, no proxy-log write) + proxy listen + nstat --
+== post-recovery SO_MARK 0x1 connectivity (allowlist hosts) ==
+2027-01-01T20:30:52+0800
+nstat_before: ['TcpExtIPReversePathFilter       28                 0.0']
+pypi.org 198.18.0.107 TCP_CONNECT_OK 0.00s
+download.docker.com 198.18.0.108 TCP_CONNECT_OK 0.00s
+cdn.alpinelinux.org 198.18.0.109 TCP_CONNECT_OK 0.00s
+archive.ubuntu.com 198.18.0.110 TCP_CONNECT_OK 0.00s
+nstat_after: ['TcpExtIPReversePathFilter       28                 0.0']
+proxy_listen_18080: ['LISTEN 0      5           127.0.0.1:18080      0.0.0.0:*    users:(("python3",pid=1442,fd=3))']
+
+connectivity_ok_count=4
+connectivity_ok=1 nstat_rp_filter_before=28 after=28
+json -> /mnt/d/desk-top/NVIDIA DGX Spark黑客松/ic27-tmp/g3-r3-20270101/00-precheck/gateB-pre-s00/isolation-recovery-eventC-20270101T203051/isolation-recovery-event-C.json
+RESULT=RECOVERED_EVENT_C
+OUT=/mnt/d/desk-top/NVIDIA DGX Spark黑客松/ic27-tmp/g3-r3-20270101/00-precheck/gateB-pre-s00/isolation-recovery-eventC-20270101T203051
+
+########## pre.txt（执行前：脚本 SHA / ip rule / 路由 / IPv6 / rp_filter all,default,eth0,docker0 / 链路 / 代理 / Docker / nstat） ##########
+== pre ==
+2027-01-01T20:30:52+08:00
+-- script sha --
+63eac81fe33e59e48a44d4b6318081b828aecccf04263e533b94f7bd99e9dcaa  /root/g2/g1c_apply_isolation.sh
+-- ip rule show --
+0:	from all lookup local
+100:	from all fwmark 0x1 lookup 100
+32766:	from all lookup main
+32767:	from all lookup default
+-- ip route show --
+172.17.0.0/16 dev docker0 proto kernel scope link src 172.17.0.1 linkdown 
+172.18.16.0/20 dev eth0 proto kernel scope link src 172.18.16.100 
+172.19.0.0/16 dev br-31a2c8a9fa36 proto kernel scope link src 172.19.0.1 linkdown 
+172.20.0.0/16 dev br-d70b567f5b1f proto kernel scope link src 172.20.0.1 linkdown 
+-- ip route show table 100 --
+default via 172.18.16.1 dev eth0 
+-- ip -6 route show --
+fe80::/64 dev eth0 proto kernel metric 256 pref medium
+fe80::/64 dev docker0 proto kernel metric 256 linkdown pref medium
+-- rp_filter all/default/eth0/docker0 --
+all=2
+default=2
+eth0=0
+docker0=2
+-- ip -br link --
+lo               UNKNOWN        00:00:00:00:00:00 <LOOPBACK,UP,LOWER_UP> 
+eth0             UP             00:15:5d:7c:67:64 <BROADCAST,MULTICAST,UP,LOWER_UP> 
+docker0          DOWN           0a:e7:37:ef:f4:80 <NO-CARRIER,BROADCAST,MULTICAST,UP> 
+br-31a2c8a9fa36  DOWN           7e:c9:dc:86:54:0b <NO-CARRIER,BROADCAST,MULTICAST,UP> 
+br-d70b567f5b1f  DOWN           9a:47:2d:17:91:f5 <NO-CARRIER,BROADCAST,MULTICAST,UP> 
+-- proxy: pid/stat/cmdline/ss 18080 --
+proxy_pid=1442
+starttime=24127
+python3 /root/g3/g3_allowlist_proxy.py --port 18080 --allow httpbin.org,download.docker.com,archive.ubuntu.com,security.ubuntu.com,dl-cdn.alpinelinux.org,cdn.alpinelinux.org,pypi.org,files.pythonhosted.org --log /mnt/d/desk-top/NVIDIA DGX Spark黑客松/ic27-tmp/g3-r3-20270101/01-network/allowlist-build/proxy.log 
+LISTEN 0      5           127.0.0.1:18080      0.0.0.0:*    users:(("python3",pid=1442,fd=3))        
+-- docker engine --
+active active active 
+1000
+29.10.2
+-- nstat rp_filter --
+TcpExtIPReversePathFilter       28                 0.0
+
+########## apply_rc.txt ##########
+apply_rc=0
+
+########## post.txt（执行后） ##########
+== post ==
+2027-01-01T20:30:52+08:00
+-- script sha --
+63eac81fe33e59e48a44d4b6318081b828aecccf04263e533b94f7bd99e9dcaa  /root/g2/g1c_apply_isolation.sh
+-- ip rule show --
+0:	from all lookup local
+100:	from all fwmark 0x1 lookup 100
+32766:	from all lookup main
+32767:	from all lookup default
+-- ip route show --
+172.17.0.0/16 dev docker0 proto kernel scope link src 172.17.0.1 linkdown 
+172.18.16.0/20 dev eth0 proto kernel scope link src 172.18.16.100 
+172.19.0.0/16 dev br-31a2c8a9fa36 proto kernel scope link src 172.19.0.1 linkdown 
+172.20.0.0/16 dev br-d70b567f5b1f proto kernel scope link src 172.20.0.1 linkdown 
+-- ip route show table 100 --
+default via 172.18.16.1 dev eth0 
+-- ip -6 route show --
+fe80::/64 dev eth0 proto kernel metric 256 pref medium
+fe80::/64 dev docker0 proto kernel metric 256 linkdown pref medium
+-- rp_filter all/default/eth0/docker0 --
+all=0
+default=2
+eth0=0
+docker0=2
+-- ip -br link --
+lo               UNKNOWN        00:00:00:00:00:00 <LOOPBACK,UP,LOWER_UP> 
+eth0             UP             00:15:5d:7c:67:64 <BROADCAST,MULTICAST,UP,LOWER_UP> 
+docker0          DOWN           0a:e7:37:ef:f4:80 <NO-CARRIER,BROADCAST,MULTICAST,UP> 
+br-31a2c8a9fa36  DOWN           7e:c9:dc:86:54:0b <NO-CARRIER,BROADCAST,MULTICAST,UP> 
+br-d70b567f5b1f  DOWN           9a:47:2d:17:91:f5 <NO-CARRIER,BROADCAST,MULTICAST,UP> 
+-- proxy: pid/stat/cmdline/ss 18080 --
+proxy_pid=1442
+starttime=24127
+python3 /root/g3/g3_allowlist_proxy.py --port 18080 --allow httpbin.org,download.docker.com,archive.ubuntu.com,security.ubuntu.com,dl-cdn.alpinelinux.org,cdn.alpinelinux.org,pypi.org,files.pythonhosted.org --log /mnt/d/desk-top/NVIDIA DGX Spark黑客松/ic27-tmp/g3-r3-20270101/01-network/allowlist-build/proxy.log 
+LISTEN 0      5           127.0.0.1:18080      0.0.0.0:*    users:(("python3",pid=1442,fd=3))        
+-- docker engine --
+active active active 
+1000
+29.10.2
+-- nstat rp_filter --
+TcpExtIPReversePathFilter       28                 0.0
+
+########## verify.txt（六项复验 + 连通性/nstat） ##########
+six_items=1 reasons:none
+connectivity_ok=1 nstat_before=28 nstat_after=28
+
+########## connectivity-post-recovery.txt（SO_MARK 0x1 只读连通性，不经代理、不写 proxy.log） ##########
+== post-recovery SO_MARK 0x1 connectivity (allowlist hosts) ==
+2027-01-01T20:30:52+0800
+nstat_before: ['TcpExtIPReversePathFilter       28                 0.0']
+pypi.org 198.18.0.107 TCP_CONNECT_OK 0.00s
+download.docker.com 198.18.0.108 TCP_CONNECT_OK 0.00s
+cdn.alpinelinux.org 198.18.0.109 TCP_CONNECT_OK 0.00s
+archive.ubuntu.com 198.18.0.110 TCP_CONNECT_OK 0.00s
+nstat_after: ['TcpExtIPReversePathFilter       28                 0.0']
+proxy_listen_18080: ['LISTEN 0      5           127.0.0.1:18080      0.0.0.0:*    users:(("python3",pid=1442,fd=3))']
+
+########## wsl-distro-states.txt（脚本内落盘副本） ##########
+(source: Windows-side wsl.exe -l -v captured by caller: /mnt/d/desk-top/NVIDIA DGX Spark黑客松/ic27-tmp/g3-r3-20270101/_gateB-helper/isolation-recovery-eventC-preconditions-20270101b.txt ; age=0s at 2027-01-01T20:30:51+08:00)
+  NAME                      STATE           VERSION
+* Ubuntu-24.04              Stopped         2
+  docker-desktop            Stopped         2
+  bench-pilot-disposable    Running         2
+
+########## isolation-recovery-event-C.json ##########
+{
+  "schema": "g3-isolation-recovery-event-v1",
+  "event": "isolation-recovery-event-C",
+  "run_id": "g3-r3-20270101",
+  "authority": "GPT建议132 §二 (independent one-time authorization; separate from GPT130 六-A which is consumed)",
+  "executed_at": "2027-01-01T20:30:52+0800",
+  "script": "/root/g2/g1c_apply_isolation.sh",
+  "script_sha256": "63eac81fe33e59e48a44d4b6318081b828aecccf04263e533b94f7bd99e9dcaa",
+  "apply_rc": 0,
+  "six_items_pass": true,
+  "six_items_reasons": "none",
+  "distro_states_ok": true,
+  "connectivity_ok": true,
+  "nstat_TcpExtIPReversePathFilter_before": "28",
+  "nstat_TcpExtIPReversePathFilter_after": "28",
+  "before": {
+    "rp_filter": "all=2 eth0=0 (observed at dry-run #5 20:08:43; see pre.txt for the exact snapshot taken by this run)"
+  },
+  "after": {
+    "rp_filter": "all=0 eth0=0 (see post.txt)"
+  },
+  "evidence_dir": "D:\\desk-top\\NVIDIA DGX Spark黑客松\\ic27-tmp\\g3-r3-20270101\\00-precheck\\gateB-pre-s00\\isolation-recovery-eventC-20270101T203051",
+  "evidence_files": [
+    "pre.txt",
+    "post.txt",
+    "apply_rc.txt",
+    "verify.txt",
+    "connectivity-post-recovery.txt",
+    "wsl-distro-states.txt"
+  ],
+  "notes": [
+    "六-A evidence (isolation-recovery-gpt130-20270101T180946) not touched",
+    "this authorization is one-time and consumed by this execution; no second attempt on failure",
+    "does not authorize entitlement enablement, builder creation, Docker daemon change or S06"
+  ],
+  "consumed": true
+}
