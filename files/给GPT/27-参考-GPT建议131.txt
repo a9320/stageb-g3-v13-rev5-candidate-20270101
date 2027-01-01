@@ -1,0 +1,120 @@
+我先给出一个重要的阶段性结论：rev3 的主体修订已经接近可冻结，但我现在还不能签发 FINAL ACCEPTED。 我在直接读取 GitHub 文件时发现了两处机械检查没有覆盖的语义问题，必须先处理，不能因为 116/116 就放过。
+另外，当前 entitlement 仍然是 BLOCKED_ENV。我不会把“创建新 builder”当成一个无风险的只读核验动作；它会改变 Buildx 的运行环境，并可能拉取镜像、创建容器和新增 Docker 资源。
+G3 v1.3 rev3 最终审查意见
+NEEDS SMALL REVISION
+当前不通过最终冻结审查。
+这次 rev3 的主要修订方向是正确的。尤其是 R-D fail-closed、keepalive 身份绑定、隔离恢复证据、scope 停止确认，以及 Observer 异常封存，均比 rev2 完整。
+但我直接读取了任务书、driver、precheck、授权草案、version-binding、entitlement 规则和机械检查报告，发现以下问题。
+一、冻结审查：两项必须修复
+P0-1：version-binding 的 gpt_rulings 数组内容损坏
+文件 09-v13-version-binding.json 中，gpt_rulings 并非完整的 GPT 建议记录。
+实际内容出现了：
+"P",
+"T",
+"建",
+"议",
+"1",
+"2",
+"9",
+"("
+也就是 GPT建议129 的一部分被拆成了单字符数组元素。后面虽然又有完整的 GPT建议129、GPT建议130，但这仍然是版本绑定文件的语义错误。
+裁定：P0，必须修复。
+要求：
+将 gpt_rulings 恢复为完整、独立的字符串条目。
+删除字符碎片和重复条目。
+机械检查不仅验证 JSON 能解析，还要验证数组成员类型、内容完整性、必要版本记录存在且不重复。
+重新计算 version-binding SHA，并沿原 SHA 链重新回填。
+这不是格式美化。version-binding 是执行版本的身份依据，不能带有这种数据污染。
+P0-2：Observer 的 sealed=true 仍有写入失败窗口
+ZombieObserver.finish() 当前顺序是：
+先构造 summary，其中 sealed = not self.seal_errors。
+再打开目标文件写入 JSON。
+写入异常后才把 OBSERVER_SUMMARY_WRITE_FAILED 加入 seal_errors。
+最后将对象自身的 self.sealed 设置为 False。
+问题在于：如果文件已经部分写入，或者写入完成但关闭/刷新时失败，磁盘上留下的 summary 可能仍包含 sealed: true。
+当前单元测试 F 能证明“打开文件即失败”时对象的 sealed 会变成 false，但不能覆盖部分写入或关闭失败的情况。
+裁定：P0，必须修复。
+建议采用临时文件 + 完整写入 + flush/fsync + close + 原子替换的提交方式。只有最终文件成功提交后，才将 Observer 标记为 sealed。任何阶段失败，都不能留下一个可被误认作成功封存的最终 summary。
+补充测试至少覆盖：
+打开文件失败；
+写入一部分后抛异常；
+flush/fsync 或 close 阶段失败；
+原子替换失败；
+失败后最终 summary 不得出现 sealed=true。
+P1：§3.9 的隔离恢复授权范围需要说清楚
+六-A 隔离恢复已经执行一次，GPT建议130批准的是一次性执行。
+但任务书 §3.9 现在写的是：发行版异常启动后，隔离变化时“必须重新执行授权范围内的隔离恢复与复验”。
+这句话容易被理解为可以重复使用六-A授权。实际上一次性授权已经消耗，不能自动重复。
+建议改为：
+发行版启动时立即停止 S06，记录事件和环境状态。
+重新检查共享网络命名空间隔离状态。
+隔离状态发生变化时，保持 BLOCKED_ENV，不得继续构建。
+再次执行隔离恢复必须取得新的单独授权，不得引用已经使用完毕的六-A授权。
+其余 §3.9 发行版约束方向正确。
+二、Entitlement：不批准现在创建新 Builder
+BLOCKED_ENV
+当前保持 R-D，不启用。
+我核对了 Docker 官方文档。docker buildx create 确实支持 docker-container 驱动和 --buildkitd-flags；docker buildx inspect 也可以指定 builder 名称，并显示 BuildKit daemon flags。官方示例明确展示了 --allow-insecure-entitlement network.host。
+Docker Docs+2
+所以，ZCode 提出的技术方向本身成立。但我不建议现在直接批准创建。
+关键原因不是命令写不出来，而是 rev3 当前的执行链没有绑定新 Builder：
+| 当前实现 | 问题 |
+| precheck | docker buildx inspect 检查当前 builder，没有指定新 builder 名称 |
+| build 脚本 | docker buildx build 没有 --builder |
+| version-binding | 没有新 builder 的固定名称、身份和配置绑定 |
+| 环境约束 | 创建 docker-container builder 会创建独立 BuildKit 环境，并可能拉取 moby/buildkit 镜像、增加 Docker 资源 |
+官方文档也明确说明，--use 会把新 builder 设为当前 builder；docker-container 驱动会通过 Docker 启动 BuildKit 容器。它与现有 docker 驱动不是同一个执行环境。
+Docker Docs+1
+如果未来决定启用，我要求下一版方案至少做到：
+使用专门的、固定名称的 builder。
+不使用 --use 改变全局当前 builder，避免影响原有 default。
+precheck 使用 docker buildx inspect <固定名称>，核验实际 builder 的驱动、运行状态和 entitlement flags。
+build 命令显式增加 --builder <固定名称>，不能依赖当前 builder 的隐式选择。
+version-binding 增加 builder 名称、driver、daemon flags 和相关 SHA。
+单独列明镜像拉取的代理路径、allowlist、资源基线和失败回滚边界。
+不删除或覆盖现有 default builder，不执行 prune，不修改 Docker daemon 配置。
+因此我的裁定是：
+不批准本轮创建 docker-container builder，也不批准为了让 precheck 通过而改变当前 builder/driver。
+当前只读探针已经说明：现有 docker driver 没有可接受的 daemon-side entitlement 证明。没有其他真实、可读取的 daemon-side 证明形式可以绕过 R-D。不能把历史构建日志中没有出现 entitlement 拒绝，当作构建前授权证明。
+三、Keepalive：不续期，允许自然到期
+窗口不再延长
+按提交记录：
+PID：4476
+启动：2027-01-01 18:10:33
+预计到期：2027-01-02 00:10:33
+最低剩余要求：10920 秒
+S06 最迟启动时间：2027-01-01 21:08:33
+现在约为 19:59，距离启动截止时间约 69 分钟。
+但 entitlement 仍然 BLOCKED_ENV，而且创建 builder 的方案没有获批。不能为了赶 keepalive 窗口而先启动 S06。
+我的处置指令：
+PID 4476 不续期、不重启、不另起第二个。
+不降低 10920 秒门槛。
+如果 21:08:33 前没有新的、经过审查的 entitlement 方案，允许 PID 4476 自然到期。
+到期后 S06 继续保持 BLOCKED_ENV，不得尝试启动。
+不要为了保留窗口而绕过授权链。
+四、rev4 只需要处理这些事项
+我不建议再扩大修改范围，也不需要再增加一堆泛化检查。
+| 编号 | 修订要求 | 优先级 |
+| R4-01 | 修复 gpt_rulings 数组，增加语义检查 | P0 |
+| R4-02 | Observer summary 原子封存，补部分写入/关闭失败测试 | P0 |
+| R4-03 | §3.9 明确六-A 一次性授权已消耗，再次恢复须重新授权 | P1 |
+| R4-04 | 重新生成 SHA 链、授权草案和机械检查报告 | 必须 |
+机械检查不需要为了追求数字而膨胀。针对上述问题补足几项有区分度的检查即可。
+五、最终状态
+| 项目 | 我的裁定 |
+| v1.2 FINAL | 只读保留 |
+| rev3 主体设计 | 接受 |
+| rev3 最终冻结 | 暂缓，修订后复审 |
+| Entitlement R-D | 继续采用 |
+| 创建 docker-container builder | 本轮不批准 |
+| 六-A 隔离恢复 | 已执行一次，不得自动重复 |
+| Keepalive 4476 | 不续期，自然到期 |
+| S06 | NOT AUTHORIZED |
+| S07–S13 | NOT STARTED |
+最后强调三条边界：
+rev3 不是 FINAL ACCEPTED，不能现在冻结归档。
+即使 rev4 修复后通过冻结审查，也不代表 S06 获得授权。
+不执行 Docker 构建，不创建 builder，不修改 daemon，不重新运行隔离恢复。
+我没有执行任何本机、WSL 或 Docker 操作；本轮是对 GitHub 文件内容和提交证据的审查，没有独立重跑 116 项机械检查，也没有重新计算 RAR 的 SHA-256。
+ZCode 可以按 R4-01～R4-04 做一次小修。这轮我们不再重写任务书主体，只闭合真正影响正确性和执行安全的缺口。
+
