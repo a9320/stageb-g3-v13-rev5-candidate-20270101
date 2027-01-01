@@ -1,0 +1,141 @@
+# G3 v1.3 rev5 冻结候选机械一致性检查 · 2027-01-01
+file: 外部Docker试跑-阶段B-G3-第2题FlagCommand单题任务书-v1.3-草案-20270101.md
+bytes: 144043
+sha256: f8a98b0376a2e4796f12da1cf5166937309b9ddcc6cc8edd68ff9d1567639e4a
+scripts: g3_driver_v13.py 9255b9f1dd768e04e8d22dd5f2d00e9e39a40abcf5b02a296ef9f156c8e60f15 | g3_build_v13.sh 47c1d965c23e7d7558495467898124340acfbbfd284af40e638c338bf6c64257 | g3_s06_precheck_v13.sh 7ce82e2f7aa918cd23504e3eb0b912b7084c7e84daba5553cc3eac7f50891d87 | v13-script-sha256.txt 97aa0d860876bbf42de4f445dcba1c4be74e2629883f328fbace78ae8ee2863b | v13-version-binding.json 035f518ecd85c78e14aab64961da89add15e238d24d9918c401996de465ded81
+ids unique: 128 checks, 128 distinct ids
+
+| 结果 | 编号 | 检查项 | 备注 |
+|---|---|---|---|
+| PASS | V13-001 | v1.2 FINAL sha unchanged | a7afa91f719c5b84 |
+| PASS | V13-002 | original g3_build.sh sha |  |
+| PASS | V13-003 | original g3_driver.py sha |  |
+| PASS | V13-004 | new g3_build_v13.sh exists, independent name, sha == manifest == binding | 47c1d965c23e7d75 |
+| PASS | V13-005 | new g3_driver_v13.py exists, independent name, sha == manifest == binding | 9255b9f1dd768e04 |
+| PASS | V13-006 | new g3_s06_precheck_v13.sh exists, independent name, sha == manifest == binding | 7ce82e2f7aa918cd |
+| PASS | V13-007 | §3.6 and §7.2 S06 OS = 10800 |  |
+| PASS | V13-008 | build timeout 10740 (taskbook + build_v13) |  |
+| PASS | V13-009 | TERM + 45s KILL + 60s scope margin; command timeout never 10800 |  |
+| PASS | V13-010 | driver S06 -> g3-06-build-v13 / 10800 / g3_build_v13.sh |  |
+| PASS | V13-011 | driver S00–S05,S07–S13 STEPS verbatim identical; scope.wait(OS+60) dynamic |  |
+| PASS | V13-019 | S1/S2 thresholds+polling unchanged; taskbook S1-unchanged clause |  |
+| PASS | V13-020 | scope-external read-only observer 50ms PID/PPID/state/cmdline |  |
+| PASS | CF-001 | observer sealed by unified try/finally (finish() in finally guarded by finish_attempted; zombie_obs may be None before its creation) |  |
+| PASS | CF-002 | every early return 2 AND the normal return lie inside the try block |  |
+| PASS | CF-003 | observer confirmed sampling before barrier release (else fail) |  |
+| PASS | CF-004 | cgroup unreadable counted + sampling_state classification (SAMPLED/NO_SAMPLES/SAMPLING_FAILED) |  |
+| PASS | V13-012 | precheck 6 classes + 核验0 + verdict; taskbook sole PASS exit |  |
+| PASS | V13-013 | budget monitor: state PID/FILETIME/status/0<=age<=10/0<=mtime<=10 + Windows identity file full schema |  |
+| PASS | V13-014 | engine 3 services active + ServerVersion |  |
+| PASS | V13-015 | proxy identity fields (pid/starttime/cmdline/script SHA/exact bind/proxy_start JSON 8 hosts/idle 600.0) + taskbook exact-bind clause |  |
+| PASS | V13-016 | isolation 6 items read-only (script SHA recorded, never executed / never re-applied) |  |
+| PASS | V13-017 | full buildx inspect, no pipe-to-head (non-comment lines) |  |
+| PASS | V13-018 | daemon resources: identity-based reconciliation (networks/images/RepoDigests/cache), not counts |  |
+| PASS | V13-027 | keepalive v1.3 >= 10920 s remaining + identity-based (21600 s process, unique tag) |  |
+| PASS | CF-005 | set -u: no references to never-assigned variables |  |
+| PASS | CF-020 | set -u: no reference textually before its first assignment (keepalive/entitlement vars bound inside their branch) |  |
+| PASS | CF-006 | sole PASS exit is last line; VERDICT defined; no stray VERD |  |
+| PASS | CF-007 | any bad() -> FAILS>0 -> BLOCKED_ENV -> non-zero (BLOCKED exit reachable) |  |
+| PASS | CF-008 | entitlement: rule-file driven; missing/unknown/gpt_other/blocked_unproven -> BLOCKED_ENV (cannot PASS); only three explicit positive-proof modes |  |
+| PASS | CF-009 | proxy listen: exact local address 127.0.0.1:18080 + no other bind for PID (structured verdict) |  |
+| PASS | CF-010 | budget time: lower bound, tz-aware, mtime participates in PASS |  |
+| PASS | CF-011 | Windows identity file: schema fields + freshness jointly verified (not only ok=true) |  |
+| PASS | CF-012 | keepalive v1.3 identity joint check: pid + state!=Z + cmdline tag + starttime ticks==1121920 + PPID==4454/1 + single instance + remaining (not cmdline-only) |  |
+| PASS | CF-013 | daemon resources: identity comparison, RepoDigests (not .Id) |  |
+| PASS | CF-021 | precheck: set -u from first line, never relaxed; no set -e (explicit rc handling only) |  |
+| PASS | CF-022 | build_v13: precheck runs FIRST; non-zero -> BLOCKED_ENV + exit before any build command |  |
+| PASS | CF-023 | proxy listen: exact 127.0.0.1:18080 owned by PID 1442 AND any other :18080 listener (0.0.0.0/::/other pid) -> fail |  |
+| PASS | CF-024 | budget time: future (age<0), stale state (ts/mtime >10s), stale Windows file (>300s), naive ts all fail; ok == all checks |  |
+| PASS | CF-025 | Windows identity constants == Gate 0 record (PID/FILETIME/exe/name/log+state paths of THIS run) |  |
+| PASS | CF-027 | isolation: six items incl. g1c_apply_isolation.sh SHA + rp_filter 00; failure names the failing item (no re-apply) |  |
+| PASS | CF-029 | sampling_state 4-state: errors->SAMPLING_FAILED; 0 samples->NO_SAMPLES/SAMPLING_FAILED; MID-RUN cgroup gap->SAMPLED_CGROUP_DEGRADED (trailing gap after scope end is expected, reported separately); else SAMPLED; summary uses same fn |  |
+| PASS | CF-028 | summary.json always exactly ONE complete JSON document (early-return path written in finally with 'w', never appended) |  |
+| PASS | CF-030 | build_v13: rc=124/other non-zero -> classify -> post_reconcile -> exit 1; fail() helper also reconciles |  |
+| PASS | CF-031 | proxy summary computed from BUILD-stage proxy.log before verdict; denied targets recorded separately |  |
+| PASS | CF-032 | built image id written once (>) only on success path; full inspect archived separately |  |
+| PASS | DR-001 | dry-run #6 (20:32:57, rev5 scripts, OUT=/tmp): BLOCKED_ENV, rc=1 (fail-closed exit reachable at runtime) | stdout 9827 B |
+| PASS | DR-002 | dry-run #6: no shell runtime errors in the precheck's own output (set -u / regex / syntax) |  |
+| PASS | DR-003 | dry-run #6 FAIL set is exactly {核验1 Windows identity file absent (written before S06), 核验4b in-distro interop wsl.exe unavailable -> WSL_LIST_UNAVAILABLE (fail-closed; see DR-007), 核验5b entitlement R-D BLOCKED_ENV}; 核验4 now PASS after event C recovery (DR-009); keepalive/核验0/2/3/5a/6 PASS | 核验1,核验4b,核验5b |
+| PASS | DR-004 | dry-run #1 (16:53:58) exposed 核验3 grep-range bug + 核验6 short-ID/RepoDigests bug; fixed and absent in #2-#6 |  |
+| PASS | DR-005 | keepalive identity sub-checks pass (old 474 in run #2; new 4476 single instance in run #6) |  |
+| PASS | DR-006 | dry-run #6 script copy == packaged precheck except the single OUT line (sandbox /tmp) | sandbox copy 26482 B |
+| PASS | DR-007 | dry-run #6: in-distro interop wsl.exe unavailable (WSLInterop binfmt entry gone after Ubuntu-24.04 stopped ~20:11; vhdx mtime 20:11:16) -> 核验4b fails closed (WSL_LIST_UNAVAILABLE); at run #5 (20:08) interop still worked (2 Stopped) |  |
+| PASS | DR-008 | second rp_filter drift (all 0->2 between 18:21 and 20:08; Ubuntu-24.04 vhdx mtime 18:26:11): run #5 核验4 FAIL, NOT re-applied (六-A authorization consumed; GPT131 R4-03) -> BLOCKED_ENV |  |
+| PASS | DR-009 | dry-run #6: 核验4 PASS (rp_filter all/eth0 = 0/0) after the GPT132-authorized event C isolation recovery |  |
+| PASS | CF-026 | keepalive v1.3 identity: approved startup record == binding == precheck constants == taskbook (pid 4476 / ticks 1121920 / ppid 4454 / 21600 s) |  |
+| PASS | CF-033 | driver: barrier never released -> confirmed stop + SCOPE_STOP_UNCONFIRMED otherwise (original reason preserved) |  |
+| PASS | CF-038 | GPT130: outermost try begins immediately after scope creation (no return/exit path between) and covers cgroup init, observer, sampling, supervision, barrier |  |
+| PASS | CF-036 | GPT130-1: systemctl stop rc / stderr / exception recorded (stop_command_failed flag); never swallowed |  |
+| PASS | CF-037 | GPT130-2: stop rc 0 with cgroup still present never counts as stopped; read-only systemctl show + cgroup existence check |  |
+| PASS | CF-039 | GPT130-4: observer thread alive after join(3s) -> seal_errors entry (sealing anomaly) |  |
+| PASS | CF-040 | GPT130-5: observer summary write failure -> sealed=False (recorded); normal path fails on seal errors; finally uses finish_attempted guard |  |
+| PASS | CF-034 | observer: unreadable streak folded into midrun only when a successful sample follows; trailing streak reported separately |  |
+| PASS | CF-035 | proxy summary: every decision recorded (allowed vs deny_*/bad_request/upstream_error by decision); nothing silently dropped |  |
+| PASS | CF-019 | GPT130-6 / R-D: rule file mode=gpt_other; precheck has NO PASS path for none_required (rejected branch sets no ENT=1); gpt_other/blocked_unproven fail closed |  |
+| PASS | CF-042 | keepalive v1.3: unique argv0 tag, exactly one tagged process, remaining >= 10920 s; old 474 informational only |  |
+| PASS | CF-043 | GPT130-3 / §3.9: distro constraint in taskbook, precheck 核验4b (fail-closed), and authorization draft |  |
+| PASS | CF-044 | GPT130 P2: terminology unified (six runtime-environment checks 1-6 + one version-binding check 0) |  |
+| PASS | CF-045 | taskbook documents rev3/rev4/rev5 changes and GPT129/GPT130/GPT131/GPT132 rows |  |
+| PASS | UT-001 | unit test rev5 (20:31:16, sandbox /tmp): ZombieObserver A/B/C/D states + sealed=True + seal_errors=[] x4, E state table |  |
+| PASS | UT-002 | unit test: proxy-summary snippet vs REAL BUILD proxy.log (17 lines) -> PASS, deny recorded by decision; missing log -> INCOMPLETE |  |
+| PASS | UT-003 | unit-test evidence is bound to the exact driver/build scripts in this package (sha in output == current files) | 9255b9f1dd76/47c1d965c23e |
+| PASS | UT-004 | unit test rev5: open failure + summary write failure / thread alive after join -> sealed=False, finish returns False (GPT130-4/5 runtime evidence) |  |
+| PASS | UT-005 | unit test rev3: stop_scope_confirmed on a non-existent unit: stop rc 5 + stderr recorded, show read back (ActiveState=inactive), cgroup absent -> confirmed (GPT130-1/2/3 runtime evidence) |  |
+| PASS | UT-006 | GPT131 R4-02 + GPT132 R5-02 runtime evidence: partial write / file fsync / close / replace / DIRECTORY fsync failures -> sealed=False, NO final summary, no sealed=true on disk, temp files cleaned (5 cases) |  |
+| PASS | UT-007 | GPT132 R5-02: directory-fsync failure (file fsync OK) is a seal failure -> sealed=False and no final summary left |  |
+| PASS | AE-001 | GPT130 六-A: approved one-time isolation recovery executed once with pre/post evidence; rc=0; six items PASS | RESULT line: RECOVERED |
+| PASS | AE-002 | recovery: rp_filter all/eth0 2/0 -> 0/0 (pre/post), script SHA bound, rule 100 present after |  |
+| PASS | AE-003 | recovery: read-only connectivity via policy path to 4 allowlisted hosts OK, proxy 1442 still listening; preconditions file shows Ubuntu/docker-desktop Stopped |  |
+| PASS | KE-001 | GPT130 六-B: approved one-time 21600 s keepalive started (pid 4476, ticks 1121920, unique argv0, single instance, settled ppid 4454); old 474 kept as history |  |
+| PASS | EE-001 | entitlement capability probe (read-only): dockerd 29.10.2 has no entitlement flag/config; only the docker driver builder exists; daemon.json absent -> R-D boundary evidence |  |
+| PASS | V13-021 | S1 re-trigger -> stop, no bypass |  |
+| PASS | V13-022 | build_v13 read-only reconciliation on failure AND success |  |
+| PASS | V13-023 | attempts 1-3 evidence present (attempt1 no build.log by design) + taskbook D6 |  |
+| PASS | CF-014 | ss-after + ss-diff inside post_reconcile (failure path too) |  |
+| PASS | CF-015 | proxy log missing/empty/unparseable -> INCOMPLETE; allowed_decisions also allowlist-checked |  |
+| PASS | CF-016 | proxy summary non-PASS -> exit 1 (build success cannot cover it) |  |
+| PASS | CF-017 | BUILD_OK appended (never overwrites image identity) |  |
+| PASS | CF-018 | S06 never invokes S07 g3_compose_effective.py |  |
+| PASS | V13-024 | S00-S05 evidence present; script-hashes.txt untouched |  |
+| PASS | V13-025 | BUILD allowlist 8 hosts identical (taskbook/v1.2/build_v13) |  |
+| PASS | V13-026 | budget coverage clause |  |
+| PASS | V13-028 | authorization scope: one S06 retry only (taskbook/binding/auth) |  |
+| PASS | V13-029 | S07–S13 NOT STARTED / S06 v1.3 NOT AUTHORIZED (taskbook + authorization draft) |  |
+| PASS | V13-030 | version lineage GPT127-132 + v1.2 FINAL + rev5 freeze candidate |  |
+| PASS | V13-031 | SHA cross-binding: taskbook/binding/auth carry 3 script SHAs + manifest SHA + taskbook SHA + binding SHA | auth present |
+| PASS | V13-032 | v1.3 marked rev5 freeze candidate, NOT FINAL ACCEPTED, NOT authorized |  |
+| PASS | ST-001 | bash -n g3_build_v13.sh |  |
+| PASS | ST-002 | bash -n g3_s06_precheck_v13.sh |  |
+| PASS | ST-003 | python -m py_compile g3_driver_v13.py |  |
+| PASS | ST-004 | no NUL / no CR bytes in the three scripts (LF only) |  |
+| PASS | ST-005 | shebangs intact |  |
+| PASS | BASE-01 | §7.2 row present: g3-00-precheck OS=180 |  |
+| PASS | BASE-02 | §7.2 row present: g3-01-checkout OS=300 |  |
+| PASS | BASE-03 | §7.2 row present: g3-02-datareview OS=300 |  |
+| PASS | BASE-04 | §7.2 row present: g3-03-digest-budget OS=180 |  |
+| PASS | BASE-05 | §7.2 row present: g3-04-engine-start OS=120 |  |
+| PASS | BASE-06 | §7.2 row present: g3-05-pull OS=600 |  |
+| PASS | BASE-07 | §7.2 row present: g3-06-build-v13 OS=10800 |  |
+| PASS | BASE-08 | §7.2 row present: g3-07-compose OS=180 |  |
+| PASS | BASE-09 | §7.2 row present: g3-08-container OS=360 |  |
+| PASS | BASE-10 | §7.2 row present: g3-09-stop-cleanup OS=240 |  |
+| PASS | BASE-11 | §7.2 row present: g3-10-fault-injection OS=240 |  |
+| PASS | BASE-12 | §7.2 row present: g3-11-network-restore OS=180 |  |
+| PASS | BASE-13 | §7.2 row present: g3-12-engine-stop OS=120 |  |
+| PASS | BASE-14 | §7.2 row present: g3-13-seal OS=300 |  |
+| PASS | BASE-15 | no stale S06 row / timeout 840s |  |
+| PASS | BASE-16 | §3.9 / S1 rules / D6 present |  |
+| PASS | BASE-17 | §10.2 v1.3 auth rule; §5.2/§5.3 intact |  |
+| PASS | BASE-18 | taskbook sha stable during check |  |
+| PASS | R4-01 | GPT131 R4-01: binding gpt_rulings = 6 complete unique strings (127-132, in order, each 'GPT建议NNN (...)'); no single-character fragments, no duplicates |  |
+| PASS | R4-02 | GPT131 R4-02: observer summary committed atomically (temp file + json.dump + flush + fsync + close + os.replace + dir fsync); temp removed on any failure; sealed set only after commit; no direct write to the final path |  |
+| PASS | R4-03 | GPT131 R4-03 + GPT132 R5-01: §3.9 + auth draft + binding state the 六-A and event C authorizations are consumed; isolation change -> stay BLOCKED_ENV, no auto re-apply; §2.2 distro-start requirement is not an authorization |  |
+| PASS | R5-01 | GPT132 R5-01: §2.2 / §3.8 Gate 0 ②→③ / §7.2 S00 / auth draft unified — distro start = read-only check only (all pass -> continue, any mismatch -> BLOCKED_ENV); running the recovery script needs an independent, valid, unconsumed authorization; old automatic-apply wording gone |  |
+| PASS | R5-02 | GPT132 R5-02: directory fsync is a necessary condition (no try/except-pass); failure -> temp removed + final removed again (replaced flag) + raise -> seal_errors, never sealed=True |  |
+| PASS | EC-001 | GPT132 §二: event C isolation recovery executed once under independent one-time authorization (record: event/isolation-recovery-event-C, rc=0, six items PASS, connectivity OK, consumed) |  |
+| PASS | EC-002 | event C evidence: rp_filter all/eth0 2/0 -> 0/0; six items PASS; rc 0; SO_MARK 0x1 connectivity 4/4 OK; proxy 1442 still listening 127.0.0.1:18080; TcpExtIPReversePathFilter 28 -> 28 |  |
+| PASS | EC-003 | event C record in binding (consumed, reuse forbidden); two precondition-aborted attempts kept without apply_rc (script never executed); 六-A evidence untouched |  |
+
+本检查仅验证文件存在性、SHA-256、文本字段、版本引用、命令参数、脚本静态语法（bash -n / py_compile）和跨文件一致性，不替代脚本运行测试、S1/S2 监督验证或真实 Docker 构建验证。
+
+TOTAL=128 PASS=128 FAIL=0
