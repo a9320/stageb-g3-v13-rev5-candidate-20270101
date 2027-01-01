@@ -1,0 +1,54 @@
+# 六-B 新 keepalive 启动输出（GPT建议130 六-B，批准一次；2027-01-01 18:10:33）
+
+
+########## 启动脚本输出（_gateB-helper/wsl_keepalive_v13_start.sh） ##########
+== keepalive v1.3 (GPT建议130 六-B; approved once; sleep 21600) ==
+2027-01-01T18:10:33+08:00
+out=/mnt/d/desk-top/NVIDIA DGX Spark黑客松/ic27-tmp/g3-r3-20270101/00-precheck/gateB-pre-s00/keepalive-v13-20270101T181033
+LAPTOP-7UVF08QB
+-- pre: all sleep-like processes (history) --
+    474     322 Fri Jan  1 15:03:38 2027   11214 sleep 14400
+-- history record of old keepalive (read-only) --
+old_pid=474
+old_state=S old_ppid=322 old_starttime_ticks=442
+old_cmd=[sleep 14400 ]
+    474     322 Fri Jan  1 15:03:38 2027   11214 sleep 14400
+== START: nohup bash -c 'exec -a g3-r3-keepalive-v13-20270101 sleep 21600' & ==
+tag=g3-r3-keepalive-v13-20270101
+pid=4476
+cmdline=[g3-r3-keepalive-v13-20270101 21600]
+state=S
+ppid=4458
+starttime_ticks=1121920
+clk_tck=100
+start_wall=2027-01-01T18:10:33+0800
+expires_wall=2027-01-02T00:10:33+0800
+duration_s=21600
+elapsed_s_at_record=1
+remaining_s_at_record=21599
+tagged_process_count=1
+parent_cmd=[bash /mnt/d/desk-top/NVIDIA DGX Spark黑客松/ic27-tmp/g3-r3-20270101/_gateB-helper/wsl_keepalive_v13_start.sh ]
+-- ps --
+    PID    PPID                  STARTED ELAPSED COMMAND
+   4476    4458 Fri Jan  1 18:10:33 2027       1 g3-r3-keepalive-v13-20270101 21600
+json -> /mnt/d/desk-top/NVIDIA DGX Spark黑客松/ic27-tmp/g3-r3-20270101/00-precheck/gateB-pre-s00/keepalive-v13-20270101T181033/keepalive-v13.json
+RESULT=STARTED
+OUT=/mnt/d/desk-top/NVIDIA DGX Spark黑客松/ic27-tmp/g3-r3-20270101/00-precheck/gateB-pre-s00/keepalive-v13-20270101T181033
+
+########## settled 身份复核（helper 退出后只读探测：ppid / tagged_count / 旧 474） ##########
+pid=4476 state=S ppid=4454 starttime_ticks=1121920
+cmd=[g3-r3-keepalive-v13-20270101 21600 ]
+parent 4454: /init  | Fri Jan  1 18:10:33 2027
+-- tagged count --
+1
+-- all sleep-like --
+    474     322 Fri Jan  1 15:03:38 2027   11226 sleep 14400
+-- old 474 --
+state=S ppid=322 ticks=442
+18:10:44
+
+########## old-keepalive-474.txt（历史记录，未动） ##########
+old_pid=474
+old_state=S old_ppid=322 old_starttime_ticks=442
+old_cmd=[sleep 14400 ]
+    474     322 Fri Jan  1 15:03:38 2027   11214 sleep 14400
