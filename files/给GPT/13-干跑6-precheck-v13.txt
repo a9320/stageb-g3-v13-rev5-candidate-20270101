@@ -1,0 +1,14 @@
+== G3 S06 v1.3 precheck (read-only; v1.3 rev2 per GPT建议129) ==
+2027-01-01T20:32:57+08:00
+PASS  核验0 新脚本 SHA 与 v13-script-sha256.txt 一致
+PASS  核验0 原脚本 SHA 不变（driver 6fb08a1d… / build d8307cd9…）
+FAIL  核验1 预算监控身份或新鲜度无法确认（见 budget-monitor-check.json）
+PASS  核验2 Docker Engine active×3 / ServerVersion 29.10.2 / 无 TCP
+PASS  核验3 BUILD 代理 pid 1442 / starttime 24127 / 脚本 SHA de4e6357… / 精确绑定 127.0.0.1:18080 且无其他 18080 监听 / proxy_start allow 恰 8 主机 / idle 600.0
+PASS  核验4 G1 隔离六项一致（只读：脚本 SHA / rule 100 / main 无默认 / table 100 / IPv6 link-local / rp_filter 00）
+PASS  核验5a buildx v0.39.1 / driver docker / running / BuildKit v0.35.2 / worker network host / daemon 代理环境
+FAIL  核验5b daemon 端 network.host entitlement 未证明（R-D/gpt_other: no readable daemon-side proof -> BLOCKED_ENV by ruling (GPT建议130)）→ BLOCKED_ENV（不得以构建作探测；启用需另行方案+变更授权）
+PASS  核验6 daemon 资源身份对账：网络 ID/名/驱动/作用域==S04 基线；镜像 ID==基线且 RepoDigest 含 pinned；无容器/卷；目标 tag 不存在；build cache 基线==当前
+PASS  keepalive v1.3 PID 4476 身份联合核验（cmdline=='g3-r3-keepalive-v13-20270101 21600'/state≠Z/starttime ticks==1121920/PPID==4454 或重挂 1/唯一实例）且剩余 ≥ 10920 s
+FAIL  核验4b WSL 发行版状态无法读取（wsl.exe -l -v 不可用）→ BLOCKED_ENV
+S06_PRECHECK=BLOCKED_ENV
